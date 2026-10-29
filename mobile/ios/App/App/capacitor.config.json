@@ -1,0 +1,7 @@
+{
+	"appId": "om.masarat.app",
+	"appName": "مسارات",
+	"webDir": "../dist",
+	"bundledWebRuntime": false,
+	"packageClassList": []
+}

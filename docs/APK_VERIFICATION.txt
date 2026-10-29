@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Masarat Development, O=Masarat, C=OM
+Signer #1 certificate SHA-256 digest: 4e29d694b9c586b35bf8e044119f94fd67b39014a3dc3e20c11760c839735096
+Signer #1 certificate SHA-1 digest: bbd626af93fec121ba20b1864dbb51d3632828da
+Signer #1 certificate MD5 digest: 1307f2d14c13678d0c5c1dfbe084a5ba
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: 5347ce1372b34efd421452427021eedd753ff3833bfc2f5f7db2103c728d6a4b
+Signer #1 public key SHA-1 digest: f9d9b1b584002e9fe572b1ada096123a06590a79
+Signer #1 public key MD5 digest: 39f5a70aff0b4af2505781eabb64d6b7

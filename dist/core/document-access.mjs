@@ -1,0 +1,14 @@
+// Demo authorization; the production API must enforce this with its trusted session.
+export function canReadDocument(state,actorId,documentId){
+ const actor=state.users.find(u=>u.id===actorId&&!u.disabled);
+ const d=(state.documents||[]).find(d=>d.id===documentId);
+ if(!actor||!d||d.status!=='approved_demo')return false;
+ if(d.ownerId===actorId)return true;
+ if(d.purpose==='order'&&state.orders.some(o=>o.id===d.orderId&&[o.customerId,o.providerId].includes(actorId)&&!['cancelled','rejected'].includes(o.status)&&Object.values(o.inventoryReports||{}).some(r=>r.items.some(i=>i.photoIds.includes(d.id)))))return true;
+ if(d.purpose!=='printing')return false;
+ return state.orders.some(o=>o.serviceCode==='A02'&&o.details?.documentId===d.id&&o.customerId===d.ownerId&&o.providerId===actorId&&['accepted','in_progress'].includes(o.status));
+}
+export function documentForRead(state,actorId,documentId){
+ if(!canReadDocument(state,actorId,documentId))throw Error('document-access-denied');
+ return state.documents.find(d=>d.id===documentId);
+}

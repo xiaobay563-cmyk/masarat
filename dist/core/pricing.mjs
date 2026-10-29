@@ -1,0 +1,7 @@
+export function calculatePrice(listing,{quantity=1,start,end,details={}}={}){
+ let unit=listing.priceBaisa;
+ if(listing.printPricing){const p=listing.printPricing,pages=details.pages,copies=details.copies;if(!Number.isSafeInteger(pages)||pages<1||!Number.isSafeInteger(copies)||copies<1)throw Error('invalid-service-details');unit=p.baseBaisa+copies*(pages*((details.color==='ملون'?p.colorPageBaisa:p.monoPageBaisa)+(details.paper==='A3'?p.a3SurchargeBaisa:0))+(details.binding==='بدون'?0:p.bindingBaisa));}
+ if(listing.housingTerms){const days=Math.ceil((Date.parse(end)-Date.parse(start))/86400000);if(!Number.isFinite(days)||days<listing.housingTerms.minDays)throw Error('minimum-stay');unit*=Math.ceil(days/listing.housingTerms.billingDays);}
+ const total=unit*quantity;if(!Number.isSafeInteger(total)||total<0||total>100000000)throw Error('invalid-number');return total;
+}
+export function compareHousing(listings,days=30){if(!Number.isSafeInteger(days)||days<1||days>365)throw Error('invalid-period');return listings.filter(l=>l.kind==='sakani'&&l.status==='active'&&l.housingTerms&&days>=l.housingTerms.minDays).map(l=>{const h=l.housingTerms,rent=l.priceBaisa*Math.ceil(days/h.billingDays);return {id:l.id,title:l.title,area:l.area,days,rentBaisa:rent,depositBaisa:h.depositBaisa,initialBaisa:rent+h.depositBaisa,monthlyEquivalentBaisa:Math.round(l.priceBaisa*30/h.billingDays),billingDays:h.billingDays,utilities:h.utilities,unitType:h.unitType,minDays:h.minDays};});}

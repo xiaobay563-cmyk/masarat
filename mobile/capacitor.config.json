@@ -1,0 +1,12 @@
+{
+  "appId": "om.masarat.app",
+  "appName": "مسارات",
+  "webDir": "../dist",
+  "bundledWebRuntime": false,
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "LIGHT"
+    }
+  }
+}

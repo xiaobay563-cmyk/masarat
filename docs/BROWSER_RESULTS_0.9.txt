@@ -1,0 +1,1 @@
+PASS: mobile structured inventory, add rows, quantities/condition serialization, both account confirmations, locked agreed report, no horizontal overflow or JS errors

@@ -1,0 +1,8 @@
+node_modules/
+.gradle/
+**/build/
+local.properties
+android-evidence/
+dist/vendor/
+mobile/android/app/src/main/assets/public/
+mobile/ios/App/App/public/

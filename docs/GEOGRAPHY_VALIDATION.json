@@ -1,0 +1,10 @@
+{
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "Official completeness and administrative boundaries require an independently approved source."
+  ],
+  "count": 5950,
+  "governorates": 11,
+  "wilayats": 63
+}

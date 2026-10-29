@@ -1,0 +1,66 @@
+name: Android demo build and launch check
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK
+        run: sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Verify local code
+        run: |
+          node tools/restore-assets.mjs
+          npm ci
+          node tools/prepare-vendor.mjs
+          node --test --test-concurrency=1 tests/*.test.mjs
+          npm run verify
+      - name: Prepare Android sources
+        run: |
+          cd mobile
+          npm ci
+          npx cap sync android
+          cd ..
+          node tools/prepare-judges.mjs
+      - name: Build signed demo
+        run: |
+          cd mobile/android
+          bash gradlew --no-daemon assembleDebug
+      - name: Verify signature
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          sha256sum mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash tools/android-launch-check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: masarat-demo-build-and-evidence
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            android-evidence/
+          if-no-files-found: error

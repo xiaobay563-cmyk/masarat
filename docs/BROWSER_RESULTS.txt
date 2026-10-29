@@ -1,0 +1,2 @@
+Browser: unified legacy booking, no duplicate legacy records, IndexedDB upload/delete, provider acceptance, payment simulation, admin finance, mobile overflow: passed
+browser errors []
