@@ -47,18 +47,26 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose mobile/android/app/build/outputs/apk/debug/app-debug.apk
           sha256sum mobile/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: masarat-signed-demo-apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 8
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash tools/android-launch-check.sh
+          emulator-boot-timeout: 240
+          script: timeout 120 bash tools/android-launch-check.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
