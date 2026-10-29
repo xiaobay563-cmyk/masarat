@@ -29,7 +29,7 @@
  if(form.id==='house-form'){catalogKey='visit-'+form.dataset.id;payload={...period(fd.get('date'),parseTime(fd.get('time'))),quantity:1};}
  if(form.id==='ride-form'){
   catalogKey='ride-'+state.vehicle;const a=$('#pickup'),b=$('#destination');if(a.value===b.value)throw Error('same-destination');
-  payload={...(state.ride==='now'?{start:new Date(Date.now()+60000).toISOString(),end:new Date(Date.now()+3660000).toISOString()}:period($('#ride-date').value,$('#ride-time').value)),quantity:1,pickup:a.selectedOptions[0].text,destination:b.selectedOptions[0].text};
+  payload={...(state.ride==='now'?{start:new Date(Date.now()+60000).toISOString(),end:new Date(Date.now()+3660000).toISOString()}:period($('#ride-date').value,$('#ride-time').value)),quantity:1,pickup:a.selectedOptions[0].text,destination:b.selectedOptions[0].text,pickupPoint:{lat:locations[a.value][0],lng:locations[a.value][1]},destinationPoint:{lat:locations[b.value][0],lng:locations[b.value][1]}};
   if(state.ride==='subscription'){subscription=true;const allowed=[[0,1,2,3,4],[0,2,4],[1,3]][$('#ride-days').selectedIndex];const first=Date.parse(payload.start);payload.periods=[];for(let i=0;i<28;i++){const t=first+i*86400000;if(allowed.includes(new Date(t+4*3600000).getUTCDay()))payload.periods.push({start:new Date(t).toISOString(),end:new Date(t+3600000).toISOString()});}}
  }
  const listing=v.listings.find(l=>l.catalogKey===catalogKey&&l.status==='active');if(!listing)throw Error('listing-unavailable');payload.listingId=listing.id;

@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+test('route approval, geographic search, seat hold and confirmation work through Arabic forms',async()=>{
+ const dom=new JSDOM(readFileSync(new URL('../dist/workflows.html',import.meta.url),'utf8'),{url:'https://masarat.test/workflows.html'}),w=dom.window;
+ for(const key of ['window','document','location','localStorage','sessionStorage','FormData','confirm'])Object.defineProperty(globalThis,key,{value:key==='confirm'?()=>true:w[key],configurable:true});
+ Object.defineProperty(globalThis,'navigator',{value:{locks:{request:async(_,fn)=>fn()}},configurable:true});
+ await import('../dist/workflows.mjs');
+ const state=()=>JSON.parse(w.localStorage.getItem('masarat-domain-v1'));
+ const selectActor=id=>{const a=w.document.querySelector('#actor');a.value=id;a.dispatchEvent(new w.Event('change'));};
+ const tab=id=>w.document.querySelector('[data-tab="'+id+'"]').click();
+ const submit=async f=>{assert.ok(f);f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,15));};
+ selectActor('owner');tab('rides');
+ let f=w.document.querySelector('form[data-command="route.save"]');const id=f.elements.id.value;
+ await submit(f);assert.equal(state().listings.find(l=>l.id===id).status,'pending');
+ selectActor('admin');tab('admin');
+ f=[...w.document.querySelectorAll('form[data-command="listing.review"]')].find(f=>f.elements.id.value===id);f.elements.reason.value='مراجعة المسار';await submit(f);
+ selectActor('student');tab('rides');
+ await submit(w.document.querySelector('form[data-command="transport.search"]'));
+ f=w.document.querySelector('form[data-command="seat.hold"]');assert.ok(f);f.elements.pickup.value='نقطة الاختبار';f.elements.destination.value='وجهة الاختبار';await submit(f);
+ assert.equal(state().seatHolds.length,1);assert.equal(state().orders.length,0);
+ assert.ok(w.document.querySelector('[data-hold-expires]'));
+ w.document.querySelector('button[data-command="seat.confirm"]').click();await new Promise(r=>setTimeout(r,20));
+ assert.equal(state().seatHolds[0].status,'confirmed');assert.equal(state().orders.length,1);
+ assert.equal(state().orders[0].status,'requested');
+ w.dispatchEvent(new w.Event('pagehide'));w.close();
+});
