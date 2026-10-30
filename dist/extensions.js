@@ -7,4 +7,3 @@ const renderV2=render;render=function(){renderV2();if(state.page==='account'){$(
 
 const workflowRender=render;render=function(){workflowRender();if(state.page==='home'||state.page==='account'||state.page==='dashboard')document.querySelector('.footer')?.insertAdjacentHTML('beforebegin','<section class="panel" style="margin-top:20px"><h3>مركز الخدمات</h3><p>جرّب الاعتماد والحجز وتنفيذ الطلب والتقييم والشكاوى في سجل محلي موحد.</p><a class="btn" href="workflows.html">فتح مركز الخدمات</a><small style="display:block;margin-top:10px">بدون اتصال بالخادم أو دفع فعلي.</small></section>')};render();
 
-const renderWithJudges=render;render=function(){renderWithJudges();document.querySelector('.footer')?.insertAdjacentHTML('beforebegin','<section class="panel" style="margin-top:20px"><h3>عرض المحكّمين</h3><p>سيناريوهات وحسابات جاهزة لتجربة مسارات الخدمات.</p><a class="btn" href="judges.html">بدء العرض التفاعلي</a></section>');};render();

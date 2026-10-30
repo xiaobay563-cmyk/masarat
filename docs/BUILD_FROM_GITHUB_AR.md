@@ -1,4 +1,4 @@
-# بناء نسخة العرض من المستودع
+# بناء تطبيق مسارات من المستودع
 
 يتطلب البناء Node.js 24 وJava 21 وAndroid SDK 36. مسار GitHub Actions ينفذ الخطوات آليًا عند الدفع إلى main، ويمكن تشغيله يدويًا من Actions.
 
@@ -14,7 +14,7 @@ cd mobile
 npm ci
 npx cap sync android
 cd ..
-node tools/prepare-judges.mjs
+node tools/prepare-app.mjs
 cd mobile/android
 bash gradlew --no-daemon assembleDebug
 ```

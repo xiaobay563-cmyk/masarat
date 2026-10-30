@@ -1,0 +1,605 @@
+{
+  "version": "0.11.0-local",
+  "date": "2026-10-30",
+  "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
+  "scope": "40 coded requirements; local behavior is not production acceptance",
+  "counts": {
+    "partial": 25,
+    "local": 11,
+    "deferred": 1,
+    "unverified": 3
+  },
+  "requirements": [
+    {
+      "id": "C01",
+      "title": "الهوية والأدوار",
+      "status": "partial",
+      "implemented": "خدمة هوية وOTP وصلاحيات وأدوار متعددة ومراجعة المزود",
+      "remaining": "ربط التسجيل والجلسة الموثوقة بالواجهات والمخزن؛ إرسال OTP الفعلي",
+      "evidence": [
+        "server/identity.mjs",
+        "server/application-service.mjs",
+        "dist/core/domain.mjs"
+      ],
+      "tests": [
+        "tests/identity.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "C02",
+      "title": "الأسرة وموافقات القاصر",
+      "status": "partial",
+      "implemented": "ربط ولي الأمر ومراجعته وسحبه، موافقة لكل طلب وتفويض محدود الصلاحية",
+      "remaining": "إدارة نطاق ومدة وسحب موافقة الخدمة مستقلًا عن علاقة الولاية؛ إثبات العمر والولاية فعليًا",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/domain.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "C03",
+      "title": "البحث والتغطية",
+      "status": "partial",
+      "implemented": "بحث عربي وفئات ومناطق وانتظار ومنع عرض مزود غير معتمد؛ مطابقة قرب نقطتي النقل",
+      "remaining": "مصدر جغرافي معتمد وتغطية تشغيلية ومطابقة شبكة الطرق ورسالة موحدة لانعدام التغطية",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/transport.mjs",
+        "dist/data/oman-places.json"
+      ],
+      "tests": [
+        "tests/domain.test.mjs",
+        "tests/transport.test.mjs"
+      ]
+    },
+    {
+      "id": "C04",
+      "title": "الأسعار والشروط",
+      "status": "partial",
+      "implemented": "تثبيت السعر والشروط، موافقة على عروض التغيير، قسائم وفواتير محلية",
+      "remaining": "إظهار شامل موحد للرسوم والضريبة والخصومات قبل كل شراء؛ إعداد النظام المالي الفعلي",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/pricing.mjs",
+        "dist/core/ledger.mjs"
+      ],
+      "tests": [
+        "tests/commerce.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "C05",
+      "title": "الطلبات والمراسلة",
+      "status": "partial",
+      "implemented": "سجل طلبات موحد وصلاحيات رسائل وحظر وبلاغات وسجل تدقيق؛ منع مراسلة القاصر مباشرة",
+      "remaining": "قوالب التواصل الآمن للقاصر وإدارة قناة ولي الأمر؛ المزامنة عبر الأجهزة",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/domain.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "C06",
+      "title": "الإشعارات والتقييم",
+      "status": "partial",
+      "implemented": "إشعارات داخلية وتقييم واحد بعد الإكمال وتقييم سائق؛ صندوق إرسال مستقل",
+      "remaining": "ربط push وإرسال احتياطي للتنبيهات الحرجة واختبار التسليم على الأجهزة",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "server/integration-boundary.mjs"
+      ],
+      "tests": [
+        "tests/domain.test.mjs",
+        "tests/integration-boundary.test.mjs"
+      ]
+    },
+    {
+      "id": "C07",
+      "title": "اعتماد المزود",
+      "status": "partial",
+      "implemented": "وثائق وانتهاء صلاحية ومراجعة فئات وتعليق العروض وإشعار الطلبات المتأثرة",
+      "remaining": "التحقق المصرفي والتراخيص الفعلية والتغطية وساعات التشغيل المتخصصة",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "D-F01",
+      "title": "الرحلات والاشتراكات",
+      "status": "local",
+      "implemented": "رحلات ومواعيد ومقاعد ومستفيد واشتراك وتكرار وغياب ليوم منفرد دون إعادة تسعير البقية",
+      "remaining": "الدفع الدوري الفعلي غير متصل ولا معلن",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/workflow-panels.mjs"
+      ],
+      "tests": [
+        "tests/release05.test.mjs",
+        "tests/operations.test.mjs",
+        "tests/transport.test.mjs"
+      ]
+    },
+    {
+      "id": "D-F02",
+      "title": "مطابقة المقاعد",
+      "status": "partial",
+      "implemented": "حجز مؤقت لخمس دقائق وتأكيد ذري وحساب أعلى إشغال ومطابقة المسافة المباشرة",
+      "remaining": "الانحراف المسموح على شبكة الطرق وتوفير بديل آلي؛ التنافس بين أجهزة مستقلة بعد الربط",
+      "evidence": [
+        "dist/core/transport.mjs",
+        "dist/core/domain.mjs",
+        "dist/transport-panel.mjs"
+      ],
+      "tests": [
+        "tests/transport.test.mjs",
+        "tests/transport-ui.test.mjs"
+      ]
+    },
+    {
+      "id": "D-F03",
+      "title": "تشغيل السائق",
+      "status": "partial",
+      "implemented": "توفر وقبول وإسناد ومنع التعارض وحالات رحلة وغياب وحوادث",
+      "remaining": "الملاحة والتتبع بالخلفية ومنع الكتابة أثناء القيادة على الهاتف",
+      "evidence": [
+        "dist/core/operations.mjs",
+        "dist/core/domain.mjs"
+      ],
+      "tests": [
+        "tests/operations.test.mjs",
+        "tests/release05.test.mjs"
+      ]
+    },
+    {
+      "id": "D-F04",
+      "title": "الصعود والتسليم",
+      "status": "local",
+      "implemented": "رمز محدود العمر والمحاولات، مفوض ساري، فحص ولاية؛ لا اعتماد للموقع وحده",
+      "remaining": "إرسال الرمز والتحقق الميداني خارج الجهاز يتطلبان الربط والتشغيل",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "D-F05",
+      "title": "الأسطول",
+      "status": "local",
+      "implemented": "مركبات وسعات ووثيقة انتهاء وصيانة وحظر وإسناد واستبدال مسبب وإشعار الأطراف",
+      "remaining": "الوثائق المحلية لا تثبت صلاحية الترخيص والتأمين الفعليين",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/operations.test.mjs",
+        "tests/domain.test.mjs"
+      ]
+    },
+    {
+      "id": "D-F06",
+      "title": "إغلاق المسار",
+      "status": "local",
+      "implemented": "تأكيد وضع الركاب وتفقد المركبة ومنع الإغلاق مع راكب غير مسلم أو بلاغ سلامة",
+      "remaining": "اختبار إجراءات التشغيل الميدانية بعد الربط",
+      "evidence": [
+        "dist/core/domain.mjs"
+      ],
+      "tests": [
+        "tests/operations.test.mjs",
+        "tests/release05.test.mjs"
+      ]
+    },
+    {
+      "id": "D-F07",
+      "title": "التأخير والتعطل",
+      "status": "partial",
+      "implemented": "إخفاء موقع قديم والتنبيه لانقطاع التتبع وبلاغ حادث واستبدال",
+      "remaining": "تنبيه التأخير الآلي وإعادة حساب الوصول والبديل بناء على الطرق",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/release05.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "S-F01",
+      "title": "اعتماد إعلان السكن",
+      "status": "partial",
+      "implemented": "مراجعة الإعلان ومعاينة موثقة باسم وجهة وتاريخ وصلاحية؛ إبطال الشارة بتغير الإعلان وإخفاء التوفر المنتهي",
+      "remaining": "إثبات حق التأجير ومرفقات صور ومرافق كاملة والتحقق الميداني الحقيقي",
+      "evidence": [
+        "dist/core/service-governance.mjs",
+        "dist/core/domain.mjs",
+        "dist/governance-panel.mjs"
+      ],
+      "tests": [
+        "tests/governance.test.mjs",
+        "tests/governance-ui.test.mjs"
+      ]
+    },
+    {
+      "id": "S-F02",
+      "title": "مقارنة السكن",
+      "status": "partial",
+      "implemented": "مقارنة مدة موحدة وإيجار ووديعة ودورة فوترة وأدنى مدة ومرافق",
+      "remaining": "احتساب زمن التنقل الفعلي ورسوم تشغيل موحدة لكل عرض",
+      "evidence": [
+        "dist/core/pricing.mjs",
+        "dist/operations-panels.mjs"
+      ],
+      "tests": [
+        "tests/commerce.test.mjs"
+      ]
+    },
+    {
+      "id": "S-F03",
+      "title": "المعاينات والطلبات",
+      "status": "partial",
+      "implemented": "مواعيد مستقلة ومهلة قبول قابلة للإعداد؛ منع القبول المتأخر وتحرير السعة",
+      "remaining": "تشغيل الإغلاق الدوري تلقائيًا وإظهار الحالة المنتهية فورًا بدل الاعتماد على إجراء المراجعة اليدوي",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/release08.test.mjs"
+      ]
+    },
+    {
+      "id": "S-F04",
+      "title": "مخزون الوحدات",
+      "status": "partial",
+      "implemented": "مبنى وطابق وغرفة وسرير وحظر صيانة ومنع تعارض الأصل والفروع؛ حظر يدوي",
+      "remaining": "سجل مخصص للحجوزات الخارجية وماليّاتها؛ اختبار التزامن متعدد الأجهزة بعد الربط",
+      "evidence": [
+        "dist/core/housing-units.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/housing-units.test.mjs"
+      ]
+    },
+    {
+      "id": "S-F05",
+      "title": "الاتفاق والعقد",
+      "status": "local",
+      "implemented": "اقتراح شروط وتثبيت نسخة وقبول وسحب وتعديل وإنهاء بالتراضي",
+      "remaining": "التوقيع الرسمي مؤجل ولا يُدّعى تسجيل حكومي للعقد المحلي",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/contracts.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "S-F06",
+      "title": "الجرد والتأمين والنزاعات",
+      "status": "local",
+      "implemented": "جرد مصور بنسخ وتأكيد ثنائي، وديعة وخصم مسبب، مراجع مستقل وتسوية بموافقة الطرفين وحق رفض نسخة المقترح",
+      "remaining": "حفظ الأدلة ومزامنتها والتحويل الفعلي عند الربط؛ الوساطة المحلية ليست فصلًا قضائيًا ملزمًا",
+      "evidence": [
+        "dist/core/inventory.mjs",
+        "dist/core/service-governance.mjs",
+        "dist/core/document-access.mjs"
+      ],
+      "tests": [
+        "tests/inventory09.test.mjs",
+        "tests/governance.test.mjs",
+        "tests/contracts.test.mjs"
+      ]
+    },
+    {
+      "id": "S-F07",
+      "title": "الصيانة والسلامة",
+      "status": "partial",
+      "implemented": "بلاغات واتفاق مسؤول الدفع وتقسيم التكلفة وإحالة مرتبطة إلى عون بسعر مقبول",
+      "remaining": "مواعيد استجابة وتصعيد آلي ومسؤول معالجة صريح وقواعد تشغيل المرافق",
+      "evidence": [
+        "dist/core/maintenance.mjs",
+        "dist/workflows.mjs"
+      ],
+      "tests": [
+        "tests/maintenance.test.mjs"
+      ]
+    },
+    {
+      "id": "A-F01",
+      "title": "الفئات المتخصصة",
+      "status": "partial",
+      "implemented": "51 تعريف خدمة وحقول تحقق واعتماد الفئة للمزود وفحص مواصفات الطلب",
+      "remaining": "استكمال متطلبات نشر الإعلان لكل تخصص وسياساته؛ وجود التعريف لا يساوي دورة خدمة مكتملة",
+      "evidence": [
+        "dist/core/service-catalog.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "A-F02",
+      "title": "المواعيد والباقات والغياب",
+      "status": "local",
+      "implemented": "سعة ومواعيد وفاصل تحضير وباقة ذرية؛ سياسة غياب محفوظة مع الطلب، اعتراض وسحب، رسم ورد المبلغ للجلسة فقط بموافقة الطرفين",
+      "remaining": "المزامنة والإشعارات الحقيقية بعد الربط؛ لا اقتطاع تلقائي دون موافقة",
+      "evidence": [
+        "dist/core/service-governance.mjs",
+        "dist/core/operations.mjs",
+        "dist/governance-panel.mjs"
+      ],
+      "tests": [
+        "tests/governance.test.mjs",
+        "tests/release08.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "A-F03",
+      "title": "عروض الأسعار",
+      "status": "partial",
+      "implemented": "عرض بسعر وصلاحية وموافقة قبل التنفيذ وقفل بعد الدفع أو الفاتورة",
+      "remaining": "إضافات متعددة البنود ومرفقات عروض الأسعار وموافقة مستقلة على كل عمل إضافي",
+      "evidence": [
+        "dist/core/domain.mjs"
+      ],
+      "tests": [
+        "tests/domain.test.mjs",
+        "tests/commerce.test.mjs"
+      ]
+    },
+    {
+      "id": "A-F04",
+      "title": "الطباعة والملفات",
+      "status": "local",
+      "implemented": "تحقق النوع والحجم وتخزين محلي مشفر ومعاينة PDF وصور ومواصفات وتسعير؛ وصول مقيد للمزود المقبول",
+      "remaining": "رفع الملفات وفحصها ضد البرمجيات الضارة وربط الهوية الموثوقة في المرحلة الخارجية",
+      "evidence": [
+        "dist/core/documents.mjs",
+        "dist/core/pricing.mjs",
+        "dist/document-preview.mjs"
+      ],
+      "tests": [
+        "tests/release08.test.mjs",
+        "tests/commerce.test.mjs"
+      ]
+    },
+    {
+      "id": "A-F05",
+      "title": "الاستلام والإعادة",
+      "status": "partial",
+      "implemented": "تأكيد ثنائي للاستلام والإعادة ومنع إنهاء الخدمة عند الاستلام فقط",
+      "remaining": "مهمتا توصيل مستقلتان بعناوين ونافذة زمنية ومستلم ورمز تسليم",
+      "evidence": [
+        "dist/core/operations.mjs",
+        "dist/core/domain.mjs"
+      ],
+      "tests": [
+        "tests/operations.test.mjs",
+        "tests/rental.test.mjs"
+      ]
+    },
+    {
+      "id": "A-F06",
+      "title": "الشراء والتأجير",
+      "status": "local",
+      "implemented": "مخزون وسلة ذرية وبديل بموافقة وإسناد أصل واستلام وإعادة ووديعة تأجير وتسويتها",
+      "remaining": "الربط المالي والمخزون المشترك بين الأجهزة مؤجل",
+      "evidence": [
+        "dist/core/commerce.mjs",
+        "dist/core/rental.mjs",
+        "dist/core/operations.mjs"
+      ],
+      "tests": [
+        "tests/commerce.test.mjs",
+        "tests/rental.test.mjs"
+      ]
+    },
+    {
+      "id": "A-F07",
+      "title": "النزاهة والخصوصية",
+      "status": "partial",
+      "implemented": "صلاحيات ملفات وحجر ومراجعة محلية وحظر وبلاغات وموافقات اختيارية",
+      "remaining": "سياسة المحتوى المحظور وأدوات مراجعتها وفحص الملفات الفعلي واحتفاظ معتمد",
+      "evidence": [
+        "dist/core/document-access.mjs",
+        "dist/core/domain.mjs",
+        "server/document-vault.mjs"
+      ],
+      "tests": [
+        "tests/release08.test.mjs",
+        "tests/domain.test.mjs"
+      ]
+    },
+    {
+      "id": "PAY01",
+      "title": "منع تكرار الدفع",
+      "status": "local",
+      "implemented": "مفاتيح منع تكرار ودفتر يمنع القيد المكرر؛ تكرار التحقق عشر مرات يبقي دفعة وقيدًا واحدًا",
+      "remaining": "اختبار callback الخاص بمزود الدفع الحقيقي بعد اختياره وربطه",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "dist/core/payment-verification.mjs",
+        "dist/core/ledger.mjs"
+      ],
+      "tests": [
+        "tests/payment-verification.test.mjs",
+        "tests/integration-boundary.test.mjs"
+      ]
+    },
+    {
+      "id": "PAY02",
+      "title": "مطابقة المبلغ والعملة",
+      "status": "partial",
+      "implemented": "رفض اختلاف مبلغ وعملة الطلب عند حسم الدفع المحلي؛ أداة تحقق توقيع عامة",
+      "remaining": "محول موثوق لأحداث مزود الدفع ومطابقة المرجع من الخادم؛ الإدخال اليدوي ليس إثبات دفع",
+      "evidence": [
+        "dist/core/payment-verification.mjs",
+        "server/integration-boundary.mjs"
+      ],
+      "tests": [
+        "tests/payment-verification.test.mjs",
+        "tests/integration-boundary.test.mjs"
+      ]
+    },
+    {
+      "id": "PAY03",
+      "title": "عودة الدفع غير المحسومة",
+      "status": "local",
+      "implemented": "حالة قيد التحقق ورسالة واضحة؛ منع المحاولة وتغيير الطلب حتى حسم نجاح أو فشل النتيجة",
+      "remaining": "ربط العودة ونتيجة التحقق باستعلام الخادم لدى مزود الدفع",
+      "evidence": [
+        "dist/core/payment-verification.mjs",
+        "dist/core/domain.mjs",
+        "dist/governance-panel.mjs"
+      ],
+      "tests": [
+        "tests/payment-verification.test.mjs",
+        "tests/governance-ui.test.mjs"
+      ]
+    },
+    {
+      "id": "PAY04",
+      "title": "المطابقة المالية",
+      "status": "partial",
+      "implemented": "دفتر مزدوج وكشف يدوي بيوم عُمان يكشف فرق المبلغ والعملة والتكرار والمرجع المفقود والحركات غير المطابقة",
+      "remaining": "استيراد الكشف الحقيقي وجدولة يومية ومعالجة الاستثناءات وإقفال الفترات",
+      "evidence": [
+        "dist/core/payment-verification.mjs",
+        "dist/core/ledger.mjs"
+      ],
+      "tests": [
+        "tests/payment-verification.test.mjs",
+        "tests/operations.test.mjs"
+      ]
+    },
+    {
+      "id": "PAY05",
+      "title": "الدفع المتكرر والمجزأ",
+      "status": "deferred",
+      "implemented": "لا تفعيل أو إعلان لتحصيل دوري أو تقسيم حقيقي؛ الاشتراك يولد حجوزات فقط",
+      "remaining": "تحديد قدرات مزود الدفع واعتمادها قبل التنفيذ أو الإعلان",
+      "evidence": [
+        "dist/core/domain.mjs",
+        "docs/INTEGRATION_CONTRACT.md"
+      ],
+      "tests": [
+        "tests/release05.test.mjs"
+      ]
+    },
+    {
+      "id": "N01",
+      "title": "زمن الاستجابة",
+      "status": "unverified",
+      "implemented": "اختبارات وظيفية ومتصفح متاحة",
+      "remaining": "قياس p95 أقل من 3 ثوان على الجهاز والشبكة المحددين لم ينفذ",
+      "evidence": [
+        "qa/browser11.cjs"
+      ],
+      "tests": []
+    },
+    {
+      "id": "N02",
+      "title": "الاستقرار والتوافر",
+      "status": "unverified",
+      "implemented": "اختبار فتح سابق على محاكي واختبارات محلية",
+      "remaining": "نسبة 99.5% من الجلسات دون أعطال وتوافر الحجز شهريًا غير مثبتين",
+      "evidence": [
+        "tools/android-launch-check.sh"
+      ],
+      "tests": []
+    },
+    {
+      "id": "N03",
+      "title": "السعة",
+      "status": "unverified",
+      "implemented": "معاملات وسعة محلية ومنع تعارض",
+      "remaining": "اختبار 500 رحلة متزامنة و5000 جلسة لم ينفذ",
+      "evidence": [
+        "server/domain-store.mjs"
+      ],
+      "tests": []
+    },
+    {
+      "id": "N04",
+      "title": "إمكانية الوصول",
+      "status": "partial",
+      "implemented": "RTL وتسميات ونماذج وأزرار وتجاوب؛ اختبار عدم تجاوز عرض هاتف",
+      "remaining": "تدقيق قارئ شاشة وتكبير وتباين كامل على أندرويد وآيفون وبديل نصي شامل للخريطة",
+      "evidence": [
+        "dist/workflows.html",
+        "dist/workflows.css",
+        "qa/browser11.cjs"
+      ],
+      "tests": [
+        "tests/ui.test.mjs"
+      ]
+    },
+    {
+      "id": "N05",
+      "title": "الأمن",
+      "status": "partial",
+      "implemented": "صلاحيات وعزل ملفات وتشفيرها وحدود طلبات وخدمة هوية وحد MFA غير مربوط",
+      "remaining": "HTTPS وتشفير البنية وفحص الملفات ومراجعة السجلات وتدقيق أمني مستقل وتطبيق MFA فعلي",
+      "evidence": [
+        "server/identity.mjs",
+        "server/application-service.mjs",
+        "server/document-vault.mjs"
+      ],
+      "tests": [
+        "tests/identity.test.mjs",
+        "tests/integration-boundary.test.mjs"
+      ]
+    },
+    {
+      "id": "N06",
+      "title": "التعافي",
+      "status": "partial",
+      "implemented": "نسخ SQLite والتحقق والاستعادة إلى وجهة جديدة باختبار",
+      "remaining": "جدولة تشغيلية وإثبات RPO 15 دقيقة وRTO ساعتين بتمرين استعادة",
+      "evidence": [
+        "server/recovery.mjs"
+      ],
+      "tests": [
+        "tests/integration-boundary.test.mjs"
+      ]
+    },
+    {
+      "id": "N07",
+      "title": "التوطين",
+      "status": "partial",
+      "implemented": "عربية وRTL وتوقيت عُمان وتسعير بالبيسة والتحقق من رقم الهاتف في الهوية",
+      "remaining": "واجهة إنجليزية شاملة وتدقيق الرسائل والتواريخ وعدم افتراض الإجازات",
+      "evidence": [
+        "dist/workflows.mjs",
+        "server/identity.mjs"
+      ],
+      "tests": [
+        "tests/identity.test.mjs"
+      ]
+    }
+  ]
+}

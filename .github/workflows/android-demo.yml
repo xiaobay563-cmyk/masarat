@@ -1,4 +1,4 @@
-name: Android demo build and launch check
+name: Android app build and launch check
 on:
   push:
     branches: [main]
@@ -38,8 +38,8 @@ jobs:
           npm ci
           npx cap sync android
           cd ..
-          node tools/prepare-judges.mjs
-      - name: Build signed demo
+          node tools/prepare-app.mjs
+      - name: Build local app
         run: |
           cd mobile/android
           bash gradlew --no-daemon assembleDebug
@@ -50,7 +50,7 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: masarat-signed-demo-apk
+          name: masarat-local-app-apk
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Free emulator disk space
@@ -74,8 +74,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: masarat-demo-build-and-evidence
+          name: masarat-app-build-and-evidence
           path: |
             mobile/android/app/build/outputs/apk/debug/app-debug.apk
             android-evidence/
           if-no-files-found: error
+

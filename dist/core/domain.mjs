@@ -1,3 +1,4 @@
+import {unresolvedDispute} from './service-governance.mjs';
 import {activeHold,validPoint,distanceKm} from './transport.mjs';
 import {unitLineage,unitsConflict,validateUnit} from './housing-units.mjs';
 import {hasRentalHold} from './rental.mjs';
@@ -32,6 +33,9 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  const p=command.payload||{},key=text(command.key,100),fingerprint=JSON.stringify({type:command.type,payload:p});
  const previous=s.idempotency.find(i=>i.actorId===a.id&&i.key===key);
  if(previous){check(previous.fingerprint===fingerprint,'idempotency-conflict');return {state:s,result:previous.result,replayed:true};}
+ // Pending external-style results cannot be retried, cancelled or repriced until verified.
+ const blockedPaymentCommands=['order.cancel','order.reschedule','quote.propose','quote.decide','coupon.apply','substitution.propose','substitution.decide','absence.report'];
+ if(blockedPaymentCommands.includes(command.type))check(!s.payments.some(x=>x.orderId===(p.orderId||p.id)&&x.status==='pending_verification'),'payment-verification-required');
  const id=suffix=>`${s.revision+1}-${suffix}`;
  const emit=(userId,kind,entityId)=>{if(userId)s.notifications.push({id:id(`notice-${s.notifications.length}`),userId,kind,entityId,at:now,read:false});};
  const providerReady=providerId=>{const pr=get(s,'providers',providerId);check(pr.status==='approved','provider-not-approved');check(pr.documents.length>0&&pr.documents.every(d=>d.expires>now),'documents-expired');return pr;};
@@ -145,7 +149,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
      s.seatHolds.push(h);result={id:h.id,expires};break;
    }
    if(spec?.stock)check(s.orders.filter(x=>x.listingId===l.id&&!['cancelled','rejected'].includes(x.status)).reduce((n,x)=>n+x.quantity,0)+quantity<=l.stock,'stock-exhausted');
-   const priceBaisa=integer(calculatePrice(l,{quantity,start,end,details}));if(l.printPricing||l.housingTerms||p.expectedPriceBaisa!==undefined)check(p.expectedPriceBaisa===priceBaisa,'price-changed');const o={id:id('order'),customerId:a.id,beneficiaryId:beneficiary.id,providerId:l.providerId,listingId:l.id,kind:l.kind,purpose:l.purpose||'service',title:l.title,start,end,quantity,priceBaisa,status:'requested',created:now,history:[{status:'requested',at:now,actorId:a.id}],terms:{bufferMinutes:l.bufferMinutes||0,listingVersion:l.version,cancellationHours:l.cancellationHours,cancellationFeeBaisa:l.cancellationFeeBaisa*quantity},consent:beneficiary.adult?null:{guardianId:a.id,at:now},riders:l.kind==='darb'?Array.from({length:quantity},(_,i)=>({id:String(i+1),boarded:false,delivered:false})):[]};
+   const priceBaisa=integer(calculatePrice(l,{quantity,start,end,details}));if(l.printPricing||l.housingTerms||p.expectedPriceBaisa!==undefined)check(p.expectedPriceBaisa===priceBaisa,'price-changed');const o={id:id('order'),customerId:a.id,beneficiaryId:beneficiary.id,providerId:l.providerId,listingId:l.id,kind:l.kind,purpose:l.purpose||'service',title:l.title,start,end,quantity,priceBaisa,status:'requested',created:now,history:[{status:'requested',at:now,actorId:a.id}],terms:{absencePolicy:l.absencePolicy?structuredClone(l.absencePolicy):null,bufferMinutes:l.bufferMinutes||0,listingVersion:l.version,cancellationHours:l.cancellationHours,cancellationFeeBaisa:l.cancellationFeeBaisa*quantity},consent:beneficiary.adult?null:{guardianId:a.id,at:now},riders:l.kind==='darb'?Array.from({length:quantity},(_,i)=>({id:String(i+1),boarded:false,delivered:false})):[]};
    if(l.kind==='darb'){o.pickup=text(p.pickup,150);o.destination=text(p.destination,150);if(validPoint(p.pickupPoint)&&validPoint(p.destinationPoint)){o.pickupPoint=structuredClone(p.pickupPoint);o.destinationPoint=structuredClone(p.destinationPoint);}o.routeSnapshot=l.route?structuredClone(l.route):null;check(o.pickup!==o.destination,'same-destination');}
    o.rentalDepositBaisa=l.serviceCode==='A06'?(l.rentalDepositBaisa||0):0;o.serviceCode=l.serviceCode||null;o.details=details;o.requiresDelivery=spec?.delivery===true;o.requiresAsset=spec?.asset===true;
    if(o.kind==='sakani'&&o.purpose==='visit')o.acceptBy=new Date(Math.min(Date.parse(start),Date.parse(now)+(l.acceptanceMinutes||1440)*60000)).toISOString();
@@ -153,12 +157,12 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    o.customerNote=typeof p.note==='string'?p.note.slice(0,1000):'';s.orders.push(o);emit(o.providerId,'order-requested',o.id);result={id:o.id};break;
  }
  case 'quote.propose':{
-   const o=get(s,'orders',p.id);check(!o.maintenanceTicketId,'maintenance-price-locked');check(!o.coupon&&!s.invoices.some(x=>x.orderId===o.id),'price-locked');check(!s.contracts.some(c=>c.orderId===o.id&&['proposed','accepted'].includes(c.status)),'contract-lock');owner(a,o.providerId);providerReady(a.id);check(['requested','accepted'].includes(o.status),'invalid-transition');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');
+   const o=get(s,'orders',p.id);check(!o.maintenanceTicketId,'maintenance-price-locked');check(!o.coupon&&!s.invoices.some(x=>x.orderId===o.id),'price-locked');check(!s.contracts.some(c=>c.orderId===o.id&&['proposed','accepted'].includes(c.status)),'contract-lock');owner(a,o.providerId);providerReady(a.id);check(['requested','accepted'].includes(o.status),'invalid-transition');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='pending_verification'),'payment-verification-required');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');
    o.quote={amountBaisa:integer(p.amountBaisa),description:text(p.description,1000),status:'pending',at:now,expires:date(p.expires)};check(o.quote.expires>now,'invalid-period');emit(o.customerId,'quote-proposed',o.id);result={id:o.id};break;
  }
  case 'quote.decide':{
    const o=get(s,'orders',p.id);owner(a,o.customerId);check(['requested','accepted'].includes(o.status)&&o.quote?.status==='pending'&&o.quote.expires>now,'quote-unavailable');
-   check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');o.quote.status=enumOf(p.decision,['accepted','rejected']);o.quote.decided=now;
+   check(!s.payments.some(x=>x.orderId===o.id&&x.status==='pending_verification'),'payment-verification-required');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');o.quote.status=enumOf(p.decision,['accepted','rejected']);o.quote.decided=now;
    if(p.decision==='accepted'){o.priceBaisa=o.quote.amountBaisa;o.quote.acceptedBy=a.id;}
    emit(o.providerId,'quote-'+p.decision,o.id);result={id:o.id};break;
  }
@@ -182,6 +186,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    c.deposit={status:'held',amountBaisa:c.depositBaisa,at:now,test:true};result={id:c.id};break;
  }
  case 'deposit.propose':{
+   check(!unresolvedDispute(s,get(s,'contracts',p.id).orderId),'open-dispute');
    const c=get(s,'contracts',p.id),o=get(s,'orders',c.orderId);owner(a,c.providerId);check(['completed','cancelled'].includes(o.status)&&c.deposit?.status==='held','invalid-transition');
    check(!s.tickets.some(t=>t.orderId===o.id&&t.status!=='resolved'),'open-dispute');
    check(c.deposit.proposal?.status!=='pending','deposit-proposal-pending');c.deposit.proposalHistory??=[];if(c.deposit.proposal)c.deposit.proposalHistory.push(structuredClone(c.deposit.proposal));
@@ -189,6 +194,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    c.deposit.proposal={deductionBaisa,refundBaisa:c.deposit.amountBaisa-deductionBaisa,reason:text(p.reason,2000),at:now,status:'pending'};emit(c.customerId,'deposit-proposed',c.id);result={id:c.id};break;
  }
  case 'deposit.decide':{
+   check(!unresolvedDispute(s,get(s,'contracts',p.id).orderId),'open-dispute');
    const c=get(s,'contracts',p.id);owner(a,c.customerId);check(s.mode==='demo'&&p.testMode===true,'simulation-only');check(c.deposit?.status==='held'&&c.deposit.proposal?.status==='pending','invalid-transition');
    check(!s.tickets.some(t=>t.orderId===c.orderId&&t.status!=='resolved'),'open-dispute');
    c.deposit.proposal.status=enumOf(p.decision,['accepted','rejected']);c.deposit.proposal.decidedAt=now;
@@ -268,7 +274,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    admin(a);check(s.mode==='demo'&&p.testMode===true,'simulation-only');const d=get(s,'documents',p.id);check(d.status==='quarantined','invalid-transition');d.status=enumOf(p.decision,['approved_demo','rejected']);d.reason=text(p.reason,500);d.reviewer=a.id;d.reviewed=now;result={id:d.id};break;
  }
  case 'document.delete':{
-   const d=get(s,'documents',p.id);owner(a,d.ownerId);check(d.status!=='deleted','invalid-transition');check(!s.orders.some(o=>o.details?.documentId===d.id&&['requested','accepted','in_progress'].includes(o.status)),'document-in-use');check(!s.orders.some(o=>['accepted','in_progress'].includes(o.status)&&Object.values(o.inventoryReports||{}).some(r=>r.items.some(i=>i.photoIds.includes(d.id)))),'document-in-use');d.status='deleted';d.deletedAt=now;result={id:d.id};break;
+   const d=get(s,'documents',p.id);owner(a,d.ownerId);check(d.status!=='deleted','invalid-transition');check(!s.disputes.some(r=>r.status!=='settled'&&r.evidence.some(e=>e.ids.includes(d.id))),'document-in-use');check(!s.orders.some(o=>o.details?.documentId===d.id&&['requested','accepted','in_progress'].includes(o.status)),'document-in-use');check(!s.orders.some(o=>['accepted','in_progress'].includes(o.status)&&Object.values(o.inventoryReports||{}).some(r=>r.items.some(i=>i.photoIds.includes(d.id)))),'document-in-use');d.status='deleted';d.deletedAt=now;result={id:d.id};break;
  }
  case 'order.repeat':{
    const source=get(s,'orders',p.id);owner(a,source.customerId);check(source.kind==='darb','transport-required');
@@ -283,6 +289,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  }
  case 'order.transition':{
    const o=get(s,'orders',p.id);owner(a,o.providerId);providerReady(o.providerId);
+   check(!['pending','disputed'].includes(o.absence?.status),'absence-review-required');
    const next=enumOf(p.status,['accepted','rejected','in_progress','completed']);
    const transitions={requested:['accepted','rejected'],accepted:['in_progress'],in_progress:['completed']};check(transitions[o.status]?.includes(next),'invalid-transition');
    if(next==='accepted'&&o.acceptBy)check(now<o.acceptBy,'acceptance-expired');
@@ -297,6 +304,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    o.status=next;o.history.push({status:next,at:now,actorId:a.id});emit(o.customerId,'order-'+next,o.id);result={id:o.id};break;
  }
  case 'order.cancel':{
+   check(!['pending','disputed'].includes(get(s,'orders',p.id).absence?.status),'absence-review-required');
    const o=get(s,'orders',p.id);check(a.id===o.customerId||a.id===o.providerId,'not-participant');check(['requested','accepted'].includes(o.status),'cannot-cancel');
    const fee=a.id===o.customerId&&o.status==='accepted'&&Date.parse(o.start)-Date.parse(now)<o.terms.cancellationHours*3600000?o.terms.cancellationFeeBaisa:0;
    o.status='cancelled';o.reason=text(p.reason,500);o.cancellationFeeBaisa=fee;o.history.push({status:'cancelled',at:now,actorId:a.id});
@@ -334,9 +342,9 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    o.location={lat:p.lat,lng:p.lng,sampled};result={id:o.id};break;
  }
  case 'payment.simulate':{
-   check(p.testMode===true&&s.mode==='demo','simulation-only');const o=get(s,'orders',p.id);owner(a,o.customerId);check(o.status==='accepted','invalid-transition');
-   check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');check(!o.substitution||o.substitution.status!=='pending'||o.substitution.expires<=now,'substitution-pending');check(!o.quote||o.quote.status!=='pending'||o.quote.expires<=now,'quote-pending');
-   const payment={id:id('payment'),orderId:o.id,amountBaisa:o.priceBaisa,status:p.success===true?'captured':'failed',currency:'OMR',test:true,at:now};s.payments.push(payment);emit(o.customerId,'payment-'+payment.status,o.id);result={id:payment.id};break;
+   check(p.testMode===true&&s.mode==='demo','simulation-only');const o=get(s,'orders',p.id);owner(a,o.customerId);check(!['pending','disputed'].includes(o.absence?.status),'absence-review-required');check(o.status==='accepted','invalid-transition');
+   check(!s.payments.some(x=>x.orderId===o.id&&x.status==='pending_verification'),'payment-verification-required');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');check(!o.substitution||o.substitution.status!=='pending'||o.substitution.expires<=now,'substitution-pending');check(!o.quote||o.quote.status!=='pending'||o.quote.expires<=now,'quote-pending');
+   const payment={id:id('payment'),orderId:o.id,amountBaisa:o.priceBaisa,status:p.pending===true?'pending_verification':p.success===true?'captured':'failed',currency:'OMR',test:true,at:now};s.payments.push(payment);emit(o.customerId,'payment-'+payment.status,o.id);result={id:payment.id};break;
  }
  case 'refund.simulate':{
    admin(a);check(s.mode==='demo'&&p.testMode===true,'simulation-only');const refund=get(s,'refunds',p.id);check(refund.status==='requested','invalid-transition');refund.status='completed';refund.test=true;refund.at=now;result={id:refund.id};break;
@@ -388,9 +396,9 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
 export function view(s,actorId,clock=new Date().toISOString()){
  const a=get(s,'users',actorId);check(!a.disabled,'account-disabled');const now=date(clock),isAdmin=a.role==='admin';
  const orders=s.orders.filter(o=>isAdmin||participants(o).includes(a.id));const ids=new Set(orders.map(o=>o.id));
- const listings=s.listings.filter(l=>isAdmin||l.providerId===a.id||(l.status==='active'&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>now))));
+ const listings=s.listings.filter(l=>isAdmin||l.providerId===a.id||(l.status==='active'&&l.windows.some(w=>w.end>now)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>now))));
  const paid=s.payments.filter(x=>x.status==='captured'&&ids.has(x.orderId));
- return structuredClone({...operationView(s,a,now),seatHolds:(s.seatHolds||[]).filter(h=>h.customerId===a.id).map(h=>({...h,status:h.status==='held'&&!activeHold(h,now)?'expired':h.status})),contracts:(s.contracts||[]).filter(c=>isAdmin||c.customerId===a.id||c.providerId===a.id),subscriptions:(s.subscriptions||[]).filter(x=>isAdmin||x.customerId===a.id||s.orders.some(o=>x.orderIds.includes(o.id)&&o.providerId===a.id)),settlements:(s.settlements||[]).filter(x=>isAdmin||x.providerId===a.id),documents:(s.documents||[]).filter(x=>isAdmin||x.ownerId===a.id||canReadDocument(s,a.id,x.id)),revision:s.revision,me:a,listings,orders:orders.map(o=>({...o,location:o.status==='in_progress'&&o.location&&Date.parse(now)-Date.parse(o.location.sampled)<=60000?o.location:undefined,trackingStale:o.status==='in_progress'&&(!o.location||Date.parse(now)-Date.parse(o.location.sampled)>60000)})),providers:s.providers.filter(p=>isAdmin||p.id===a.id),resources:s.resources.filter(r=>isAdmin||r.ownerId===a.id),relationships:s.relationships.filter(r=>isAdmin||r.parentId===a.id||r.childId===a.id),reviews:s.reviews.filter(r=>r.status==='visible'||isAdmin||r.authorId===a.id),tickets:s.tickets.filter(t=>isAdmin||t.authorId===a.id||s.orders.some(o=>o.id===t.orderId&&o.providerId===a.id)),messages:s.messages.filter(m=>ids.has(m.orderId)),notifications:s.notifications.filter(n=>n.userId===a.id),payments:s.payments.filter(p=>ids.has(p.orderId)),refunds:s.refunds.filter(p=>ids.has(p.orderId)),consent:s.consents.find(c=>c.id===a.id),ads:s.ads.filter(x=>isAdmin||(a.adult&&s.consents.some(c=>c.id===a.id&&c.marketing)&&x.status==='active'&&x.start<=now&&x.end>now)),audit:isAdmin?s.audit:s.audit.filter(e=>e.actorId===a.id),stats:{orders:orders.length,completed:orders.filter(o=>o.status==='completed').length,pending:orders.filter(o=>o.status==='requested').length,capturedBaisa:paid.reduce((n,p)=>n+p.amountBaisa,0),refundedBaisa:s.refunds.filter(r=>ids.has(r.orderId)&&r.status==='completed').reduce((n,p)=>n+p.amountBaisa,0)}});
+ return structuredClone({...operationView(s,a,now),seatHolds:(s.seatHolds||[]).filter(h=>h.customerId===a.id).map(h=>({...h,status:h.status==='held'&&!activeHold(h,now)?'expired':h.status})),contracts:(s.contracts||[]).filter(c=>isAdmin||c.customerId===a.id||c.providerId===a.id),subscriptions:(s.subscriptions||[]).filter(x=>isAdmin||x.customerId===a.id||s.orders.some(o=>x.orderIds.includes(o.id)&&o.providerId===a.id)),settlements:(s.settlements||[]).filter(x=>isAdmin||x.providerId===a.id),documents:(s.documents||[]).filter(x=>isAdmin||x.ownerId===a.id||canReadDocument(s,a.id,x.id)),reconciliations:isAdmin?(s.reconciliations||[]):[],revision:s.revision,me:a,listings:listings.map(l=>({...l,inspection:(s.inspections||[]).filter(i=>i.listingId===l.id&&i.listingVersion===l.version&&i.status==='active'&&i.expires>now).map(i=>({inspector:i.inspector,authority:i.authority,inspectedAt:i.inspectedAt,expires:i.expires,test:true}))[0]})),inspections:(s.inspections||[]).filter(i=>isAdmin||s.listings.some(l=>l.id===i.listingId&&l.providerId===a.id)),disputes:(s.disputes||[]).filter(d=>isAdmin||[d.customerId,d.providerId].includes(a.id)),orders:orders.map(o=>({...o,location:o.status==='in_progress'&&o.location&&Date.parse(now)-Date.parse(o.location.sampled)<=60000?o.location:undefined,trackingStale:o.status==='in_progress'&&(!o.location||Date.parse(now)-Date.parse(o.location.sampled)>60000)})),providers:s.providers.filter(p=>isAdmin||p.id===a.id),resources:s.resources.filter(r=>isAdmin||r.ownerId===a.id),relationships:s.relationships.filter(r=>isAdmin||r.parentId===a.id||r.childId===a.id),reviews:s.reviews.filter(r=>r.status==='visible'||isAdmin||r.authorId===a.id),tickets:s.tickets.filter(t=>isAdmin||t.authorId===a.id||s.orders.some(o=>o.id===t.orderId&&o.providerId===a.id)),messages:s.messages.filter(m=>ids.has(m.orderId)),notifications:s.notifications.filter(n=>n.userId===a.id),payments:s.payments.filter(p=>ids.has(p.orderId)),refunds:s.refunds.filter(p=>ids.has(p.orderId)),consent:s.consents.find(c=>c.id===a.id),ads:s.ads.filter(x=>isAdmin||(a.adult&&s.consents.some(c=>c.id===a.id&&c.marketing)&&x.status==='active'&&x.start<=now&&x.end>now)),audit:isAdmin?s.audit:s.audit.filter(e=>e.actorId===a.id),stats:{orders:orders.length,completed:orders.filter(o=>o.status==='completed').length,pending:orders.filter(o=>o.status==='requested').length,capturedBaisa:paid.reduce((n,p)=>n+p.amountBaisa,0),refundedBaisa:s.refunds.filter(r=>ids.has(r.orderId)&&r.status==='completed').reduce((n,p)=>n+p.amountBaisa,0)}});
 }
-export function searchListings(s,query,kind,clock){const normalize=t=>t.normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/[\u064B-\u065F\u0670]/g,'').toLowerCase();const q=normalize(String(query)).trim();return s.listings.filter(l=>l.status==='active'&&(!kind||l.kind===kind)&&normalize(l.title+' '+l.description+' '+l.area).includes(q)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>clock)));}
+export function searchListings(s,query,kind,clock){const normalize=t=>t.normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/[\u064B-\u065F\u0670]/g,'').toLowerCase();const q=normalize(String(query)).trim();return s.listings.filter(l=>l.status==='active'&&l.windows.some(w=>w.end>clock)&&(!kind||l.kind===kind)&&normalize(l.title+' '+l.description+' '+l.area).includes(q)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>clock)));}
 export function receipt(s,actorId,orderId){const v=view(s,actorId),o=v.orders.find(o=>o.id===orderId)||fail('not-found');const paid=v.payments.find(p=>p.orderId===o.id&&p.status==='captured')||fail('payment-required');return {number:paid.id,currency:'OMR',title:o.title,quantity:o.quantity,totalBaisa:paid.amountBaisa,test:paid.test===true,paidAt:paid.at,notice:'إيصال محاكاة - ليس فاتورة ضريبية ولا إثبات دفع فعلي'};}
