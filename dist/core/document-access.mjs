@@ -4,6 +4,7 @@ export function canReadDocument(state,actorId,documentId){
  const d=(state.documents||[]).find(d=>d.id===documentId);
  if(!actor||!d||d.status!=='approved_demo')return false;
  if(d.ownerId===actorId)return true;
+ if(d.purpose==='order'&&state.orders.some(o=>o.id===d.orderId&&[o.customerId,o.providerId].includes(actorId)&&[o.quote,...(o.quoteHistory||[])].some(q=>q?.attachmentIds?.includes(d.id))))return true;
  if(d.purpose==='order'&&(state.disputes||[]).some(r=>r.orderId===d.orderId&&[r.customerId,r.providerId,r.reviewerId].includes(actorId)&&r.evidence.some(e=>e.ids.includes(d.id))))return true;
  if(d.purpose==='order'&&state.orders.some(o=>o.id===d.orderId&&[o.customerId,o.providerId].includes(actorId)&&!['cancelled','rejected'].includes(o.status)&&Object.values(o.inventoryReports||{}).some(r=>r.items.some(i=>i.photoIds.includes(d.id)))))return true;
  if(d.purpose!=='printing')return false;

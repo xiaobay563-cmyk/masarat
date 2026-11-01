@@ -9,6 +9,7 @@ export function demoState(clock=new Date().toISOString()){
  }
  for(const [who,kind,title,price,capacity] of [['provider','aoun','طباعة وتجليد',800,1],['owner','darb','رحلة مجدولة',1500,4],['landlord','sakani','حجز غرفة خاصة',95000,1]]){
   run(who,'listing.save',{kind,title,description:'خدمة محلية للتجربة بدون دفع أو مراسلة خارجية',area:'مسقط',priceBaisa:price,capacity,cancellationHours:24,cancellationFeeBaisa:0,windows:[{start:clock,end}]});
+  if(kind==='aoun')s.listings.at(-1).sampleOnly=true;
   run('admin','listing.review',{id:s.listings.at(-1).id,decision:'active',reason:'اعتماد عرض تجريبي'});
  }
  run('owner','resource.save',{type:'vehicle',label:'مركبة اختبار 01',capacity:4,expires:end,status:'available'});

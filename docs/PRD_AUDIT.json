@@ -1,11 +1,11 @@
 {
-  "version": "0.13.0-local",
+  "version": "0.14.0-local",
   "date": "2026-11-01",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 21,
-    "local": 15,
+    "partial": 17,
+    "local": 19,
     "deferred": 1,
     "unverified": 3
   },
@@ -263,15 +263,17 @@
     {
       "id": "S-F03",
       "title": "المعاينات والطلبات",
-      "status": "partial",
-      "implemented": "مواعيد مستقلة ومهلة قبول قابلة للإعداد؛ منع القبول المتأخر وتحرير السعة",
-      "remaining": "تشغيل الإغلاق الدوري تلقائيًا وإظهار الحالة المنتهية فورًا بدل الاعتماد على إجراء المراجعة اليدوي",
+      "status": "local",
+      "implemented": "طلب معاينة مرتبط بالوحدة والأشخاص ومهلة المزود؛ إغلاق الطلب المنتهي وتحرير الحجز ومنع قبوله أو إعادة جدولته؛ حفظ الإغلاق تلقائيًا عند فتح الواجهة وكل دقيقة أثناء تشغيلها",
+      "remaining": "جدولة الخادم عند إغلاق التطبيق ومزامنة الطلبات والإشعارات بين الأجهزة مؤجلة",
       "evidence": [
         "dist/core/domain.mjs",
-        "dist/core/operations.mjs"
+        "dist/core/operations.mjs",
+        "dist/workflows.mjs"
       ],
       "tests": [
-        "tests/release08.test.mjs"
+        "tests/release14.test.mjs",
+        "tests/release14-ui.test.mjs"
       ]
     },
     {
@@ -345,15 +347,17 @@
     {
       "id": "A-F01",
       "title": "الفئات المتخصصة",
-      "status": "partial",
-      "implemented": "51 تعريف خدمة وحقول تحقق واعتماد الفئة للمزود وفحص مواصفات الطلب",
-      "remaining": "استكمال متطلبات نشر الإعلان لكل تخصص وسياساته؛ وجود التعريف لا يساوي دورة خدمة مكتملة",
+      "status": "local",
+      "implemented": "نماذج نشر متخصصة لـ24 فئة عون، وتصنيف المسودات ضمن الفئات المصرح بها، ومنع نشر أو حجز عرض ناقص البيانات، وإعادة مراجعته بعد تعديل ملفه",
+      "remaining": "التحقق الفعلي من التراخيص والبيانات المهنية وربط اعتماد المزود؛ الحقول لا تعني اكتمال دورة كل تعريف خدمة",
       "evidence": [
-        "dist/core/service-catalog.mjs",
-        "dist/core/operations.mjs"
+        "dist/core/publication.mjs",
+        "dist/core/domain.mjs",
+        "dist/fulfilment-panel.mjs"
       ],
       "tests": [
-        "tests/operations.test.mjs"
+        "tests/release14.test.mjs",
+        "tests/release14-ui.test.mjs"
       ]
     },
     {
@@ -376,15 +380,18 @@
     {
       "id": "A-F03",
       "title": "عروض الأسعار",
-      "status": "partial",
-      "implemented": "عرض بسعر وصلاحية وموافقة قبل التنفيذ وقفل بعد الدفع أو الفاتورة",
-      "remaining": "إضافات متعددة البنود ومرفقات عروض الأسعار وموافقة مستقلة على كل عمل إضافي",
+      "status": "local",
+      "implemented": "عرض سعر بإصدارات وبنود أساسية واختيارية وكميات ومرفقات معتمدة؛ موافقة صريحة على الإضافات وحساب المبلغ المختار؛ صلاحية وسحب وسجل ومنع قبول نسخة قديمة",
+      "remaining": "العروض قبل الدفع؛ بعد التحصيل يمنع تعديل السعر ويتطلب العمل الإضافي طلبًا جديدًا؛ الدفع والملفات الخارجية غير مربوطين",
       "evidence": [
-        "dist/core/domain.mjs"
+        "dist/core/quotes.mjs",
+        "dist/core/domain.mjs",
+        "dist/core/document-access.mjs",
+        "dist/fulfilment-panel.mjs"
       ],
       "tests": [
-        "tests/domain.test.mjs",
-        "tests/commerce.test.mjs"
+        "tests/release14.test.mjs",
+        "tests/release14-ui.test.mjs"
       ]
     },
     {
@@ -406,16 +413,18 @@
     {
       "id": "A-F05",
       "title": "الاستلام والإعادة",
-      "status": "partial",
-      "implemented": "تأكيد ثنائي للاستلام والإعادة ومنع إنهاء الخدمة عند الاستلام فقط",
-      "remaining": "مهمتا توصيل مستقلتان بعناوين ونافذة زمنية ومستلم ورمز تسليم",
+      "status": "local",
+      "implemented": "مهمتان مستقلتان للاستلام والإعادة بعناوين ومستلم ونافذة زمنية وخطة معتمدة؛ إسناد للسائق ومنع تعارض النقل والتوصيل؛ رمز محدود العمر وخمس محاولات؛ منع الإكمال قبل الإعادة",
+      "remaining": "إرسال الرمز والتتبع والملاحة وإثبات هوية المستلم ميدانيًا تتطلب التكامل والتشغيل؛ الرمز الحالي تحقق محلي",
       "evidence": [
+        "dist/core/delivery-jobs.mjs",
+        "dist/core/domain.mjs",
         "dist/core/operations.mjs",
-        "dist/core/domain.mjs"
+        "dist/fulfilment-panel.mjs"
       ],
       "tests": [
-        "tests/operations.test.mjs",
-        "tests/rental.test.mjs"
+        "tests/release14.test.mjs",
+        "tests/release14-ui.test.mjs"
       ]
     },
     {

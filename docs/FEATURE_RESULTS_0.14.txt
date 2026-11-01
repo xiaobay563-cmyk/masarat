@@ -1,0 +1,23 @@
+✔ all 24 Aoun specialties require complete publication fields before review and public search (11.674767ms)
+✔ publication edits require ownership and reapproval; disabled category cannot republish (2.025132ms)
+✔ structured quote requires version and explicit optional choices; charges only chosen lines (10.304529ms)
+✔ quote withdrawal versions history and stale decisions cannot accept a replacement (2.617973ms)
+✔ quote rejects duplicate lines and expired consent without modifying original price (1.999443ms)
+✔ quote attachments are cleared, order-bound, shared only with parties, and protected while proposal pending (3.176411ms)
+✔ delivery plan needs both ordered jobs, non-overlapping windows, addresses and approval before execution (4.467852ms)
+✔ delivery codes lock after five attempts, expire, and never reveal token to courier (5.093692ms)
+✔ delivery proof cannot bypass recipient or pickup sequence; completion waits for both verified jobs (4.406009ms)
+✔ delivery assignment authorizes only selected courier and cancels issued code on reassignment (5.138444ms)
+✔ visit expiration is visible before scheduler runs, persists for participant and is repeat-safe (1.965373ms)
+✔ new generic Aoun offers cannot bypass specialty publication by spoofing a sample flag (1.707134ms)
+✔ expired viewing cannot be resurrected by rescheduling before local expiration persists (1.341605ms)
+✔ uncategorized drafts can be classified only into authorized specialties then require complete publication (2.47655ms)
+✔ transport assignment cannot double-book a driver already assigned to a delivery window (3.295701ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 151.614923

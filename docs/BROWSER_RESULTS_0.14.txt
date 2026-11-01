@@ -1,0 +1,1 @@
+PASS: mobile itemized quote with selected extra, final price 2.500 OMR, two-job delivery plan and provider approval, reload persistence, no overflow or JavaScript errors
