@@ -1,3 +1,4 @@
+import {careCommand} from './care.mjs';
 import {paymentVerification} from './payment-verification.mjs';
 import {governance} from './service-governance.mjs';
 import {validPoint,distanceKm} from './transport.mjs';
@@ -10,10 +11,10 @@ import {calculatePrice} from './pricing.mjs';
 import {serviceCatalog} from './service-catalog.mjs';
 import {financialCommand} from './ledger.mjs';
 // Offline operational commands. Called inside the parent reducer's atomic transaction.
-export const operationTables=['roleRequests','waitlist','roommates','matches','blocks','contractChanges','deliverySteps','accountRequests','messageBlocks','coupons','invoices','servicePolicies','serviceDetails','handoffs','delegates','orderGroups','inspections','disputes','reconciliations'];
+export const operationTables=['roleRequests','waitlist','roommates','matches','blocks','contractChanges','deliverySteps','accountRequests','messageBlocks','coupons','invoices','servicePolicies','serviceDetails','handoffs','delegates','orderGroups','inspections','disputes','reconciliations','supportPolicies'];
 export function initializeOperations(s){for(const k of operationTables)s[k]??=[];}
 export function operations(c){const {s,a,p,now,id,check,text,integer,date,enumOf,get,owner,admin,providerReady,emit,execute,key}=c;
- const governed=paymentVerification(c)||governance(c);if(governed)return governed;
+ const governed=careCommand(c)||paymentVerification(c)||governance(c);if(governed)return governed;
  const order=()=>get(s,'orders',p.orderId),mine=o=>check([o.customerId,o.providerId].includes(a.id),'not-participant');
  const nested=(actor,type,payload,suffix)=>{const r=execute(s,actor,{type,payload,key:key+'-'+suffix},now);Object.assign(s,r.state);return r.result;};
  switch(c.type){

@@ -1,11 +1,11 @@
 {
-  "version": "0.11.0-local",
-  "date": "2026-10-30",
+  "version": "0.12.0-local",
+  "date": "2026-11-01",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 25,
-    "local": 11,
+    "partial": 22,
+    "local": 14,
     "deferred": 1,
     "unverified": 3
   },
@@ -29,16 +29,20 @@
     {
       "id": "C02",
       "title": "الأسرة وموافقات القاصر",
-      "status": "partial",
-      "implemented": "ربط ولي الأمر ومراجعته وسحبه، موافقة لكل طلب وتفويض محدود الصلاحية",
-      "remaining": "إدارة نطاق ومدة وسحب موافقة الخدمة مستقلًا عن علاقة الولاية؛ إثبات العمر والولاية فعليًا",
+      "status": "local",
+      "implemented": "ربط ولي الأمر ومراجعته وسحبه، تفويض ساري، موافقة محددة بالخدمة والمستفيد وموعد الحجز مع سجل سحب وتجديد؛ إعادة الموافقة عند تعديل الموعد ومنع القبول والبدء والصعود بعد السحب",
+      "remaining": "إثبات العمر والولاية فعليًا وربط الهوية؛ تبقى إجراءات التسليم الآمن مطلوبة بعد سحب موافقة رحلة بدأت",
       "evidence": [
         "dist/core/domain.mjs",
-        "dist/core/operations.mjs"
+        "dist/core/operations.mjs",
+        "dist/core/care.mjs",
+        "dist/care-panel.mjs"
       ],
       "tests": [
         "tests/domain.test.mjs",
-        "tests/operations.test.mjs"
+        "tests/operations.test.mjs",
+        "tests/care.test.mjs",
+        "tests/care-ui.test.mjs"
       ]
     },
     {
@@ -76,16 +80,20 @@
     {
       "id": "C05",
       "title": "الطلبات والمراسلة",
-      "status": "partial",
-      "implemented": "سجل طلبات موحد وصلاحيات رسائل وحظر وبلاغات وسجل تدقيق؛ منع مراسلة القاصر مباشرة",
-      "remaining": "قوالب التواصل الآمن للقاصر وإدارة قناة ولي الأمر؛ المزامنة عبر الأجهزة",
+      "status": "local",
+      "implemented": "سجل طلبات ومراسلة وحظر وبلاغات وتدقيق؛ قوالب ثابتة للقاصر تظهر لولي الأمر والمزود دون نص حر أو إثبات صعود تلقائي",
+      "remaining": "مزامنة الرسائل والإشعارات الخارجية وربط الحسابات الموثوقة",
       "evidence": [
         "dist/core/domain.mjs",
-        "dist/core/operations.mjs"
+        "dist/core/operations.mjs",
+        "dist/core/care.mjs",
+        "dist/care-panel.mjs"
       ],
       "tests": [
         "tests/domain.test.mjs",
-        "tests/operations.test.mjs"
+        "tests/operations.test.mjs",
+        "tests/care.test.mjs",
+        "tests/care-ui.test.mjs"
       ]
     },
     {
@@ -315,15 +323,19 @@
     {
       "id": "S-F07",
       "title": "الصيانة والسلامة",
-      "status": "partial",
-      "implemented": "بلاغات واتفاق مسؤول الدفع وتقسيم التكلفة وإحالة مرتبطة إلى عون بسعر مقبول",
-      "remaining": "مواعيد استجابة وتصعيد آلي ومسؤول معالجة صريح وقواعد تشغيل المرافق",
+      "status": "local",
+      "implemented": "بلاغات صيانة وسلامة، مهل مثبتة للرد والمعالجة ومسؤول إسناد وتاريخ الرد والإغلاق وتصعيد دون تكرار؛ اتفاق تكلفة وإحالة إلى عون",
+      "remaining": "التصعيد المحلي يفحص أثناء فتح المركز أو عند الطلب؛ تشغيله عند إغلاق التطبيق والتنبيهات الخارجية يحتاجان الخادم",
       "evidence": [
         "dist/core/maintenance.mjs",
-        "dist/workflows.mjs"
+        "dist/workflows.mjs",
+        "dist/core/care.mjs",
+        "dist/care-panel.mjs"
       ],
       "tests": [
-        "tests/maintenance.test.mjs"
+        "tests/maintenance.test.mjs",
+        "tests/care.test.mjs",
+        "tests/care-ui.test.mjs"
       ]
     },
     {
