@@ -1,11 +1,11 @@
 {
-  "version": "0.14.0-local",
+  "version": "0.15.0-local",
   "date": "2026-11-01",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 17,
-    "local": 19,
+    "partial": 16,
+    "local": 20,
     "deferred": 1,
     "unverified": 3
   },
@@ -65,16 +65,20 @@
       "id": "C04",
       "title": "الأسعار والشروط",
       "status": "partial",
-      "implemented": "تثبيت السعر والشروط، موافقة على عروض التغيير، قسائم وفواتير محلية",
-      "remaining": "إظهار شامل موحد للرسوم والضريبة والخصومات قبل كل شراء؛ إعداد النظام المالي الفعلي",
+      "implemented": "تثبيت السعر والشروط، عروض تغيير بموافقة، قسائم وفواتير؛ بيان موحد للخدمة والرسوم والضريبة والخصم والتأمين؛ حفظ إعدادات المزود وموافقة العميل وإبطالها عند تغير المبلغ؛ مطابقة ضريبة الفاتورة مع البيان",
+      "remaining": "تعميم البيان والموافقة الإلزامية على مسارات الاشتراكات والحجوزات القديمة غير المهيأة؛ اعتماد الإعداد المالي الفعلي. النسب الحالية يدوية وشاملة ضمن الإجمالي",
       "evidence": [
         "dist/core/domain.mjs",
         "dist/core/pricing.mjs",
-        "dist/core/ledger.mjs"
+        "dist/core/ledger.mjs",
+        "dist/core/checkout.mjs",
+        "dist/policy-panel.mjs"
       ],
       "tests": [
         "tests/commerce.test.mjs",
-        "tests/operations.test.mjs"
+        "tests/operations.test.mjs",
+        "tests/release15.test.mjs",
+        "tests/release15-ui.test.mjs"
       ]
     },
     {
@@ -398,7 +402,7 @@
       "id": "A-F04",
       "title": "الطباعة والملفات",
       "status": "local",
-      "implemented": "تحقق النوع والحجم وتخزين محلي مشفر ومعاينة PDF وصور ومواصفات وتسعير؛ وصول مقيد للمزود المقبول",
+      "implemented": "تحقق النوع والحجم وتخزين محلي معزول بالصلاحيات ومعاينة PDF وصور ومواصفات وتسعير؛ وصول مقيد للمزود المقبول",
       "remaining": "رفع الملفات وفحصها ضد البرمجيات الضارة وربط الهوية الموثوقة في المرحلة الخارجية",
       "evidence": [
         "dist/core/documents.mjs",
@@ -446,17 +450,20 @@
     {
       "id": "A-F07",
       "title": "النزاهة والخصوصية",
-      "status": "partial",
-      "implemented": "صلاحيات ملفات وحجر ومراجعة محلية وحظر وبلاغات وموافقات اختيارية",
-      "remaining": "سياسة المحتوى المحظور وأدوات مراجعتها وفحص الملفات الفعلي واحتفاظ معتمد",
+      "status": "local",
+      "implemented": "سياسة محظورات بإصدار، وزر بلاغ على العرض، وقرار مسبب وحجب البحث والحجز والدفع والبدء؛ اعتراض لدى مراجع مستقل؛ حماية الملفات وحجب المستند المخالف وإعادة فحصه بعد رفع الحجب؛ احتفاظ اختياري وحذف فعلي للملفات المؤهلة مع حماية الأدلة النشطة",
+      "remaining": "التحقق من هوية المراجعين وفحص الملفات الآلي والرفع والمزامنة وتطبيق سياسة الاحتفاظ على الخادم؛ اعتماد سياسة تشغيلية نهائية قبل الإطلاق",
       "evidence": [
+        "dist/core/content-policy.mjs",
         "dist/core/document-access.mjs",
         "dist/core/domain.mjs",
-        "server/document-vault.mjs"
+        "dist/policy-panel.mjs",
+        "dist/workflows.mjs"
       ],
       "tests": [
-        "tests/release08.test.mjs",
-        "tests/domain.test.mjs"
+        "tests/release15.test.mjs",
+        "tests/release15-ui.test.mjs",
+        "tests/release08.test.mjs"
       ]
     },
     {

@@ -1,0 +1,21 @@
+✔ content reporting is authorized, deduplicated and hides reporter identity from provider (11.523436ms)
+✔ restricted listing is excluded from search and booking; appeal stays blocked until independent lift (10.56623ms)
+✔ restriction blocks acceptance of existing orders and notifies affected customer without altering money (2.280445ms)
+✔ one lifted case does not override another restriction; appeal can only be filed once (2.436679ms)
+✔ document restriction revokes access and lifting requires fresh clearance; reporting private document is denied (4.423714ms)
+✔ retention requires explicit consent, deletes only own aged files and supports retrying blob cleanup (4.124896ms)
+✔ retention protects active order attachments and identity/provider documents (3.651935ms)
+✔ pending content evidence cannot be erased by retention or direct deletion (2.328638ms)
+✔ inclusive financial components reconcile exactly with discounts, zero amounts and separate deposit (0.467612ms)
+✔ financial disclosure needs owner and review and locks during active orders (3.513627ms)
+✔ configured price cannot be paid before explicit current consent and mismatched fingerprint is rejected (3.670953ms)
+✔ accepted quote invalidates previous checkout consent; consent cannot accept pending quote (4.073358ms)
+✔ invoice tax rate must match stored disclosure; coupon change invalidates prior consent (7.167104ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 166.154322

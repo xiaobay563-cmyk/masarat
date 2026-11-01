@@ -1,0 +1,10 @@
+✔ Arabic forms submit content report, admin restriction, provider appeal and independent resolution (403.982345ms)
+✔ financial disclosure configuration and current customer consent work through forms (219.879679ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7157.968983

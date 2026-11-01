@@ -1,3 +1,5 @@
+import {contentBlocked} from './content-policy.mjs';
+import {checkoutFingerprint} from './checkout.mjs';
 import {busyDelivery} from './delivery-jobs.mjs';
 import {publicationReady,checkedPublication} from './publication.mjs';
 import {quoteLines,quoteAttachments} from './quotes.mjs';
@@ -89,7 +91,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  }
  case 'listing.review':{
    admin(a);const l=get(s,'listings',p.id);check(l.status==='pending'||p.decision==='paused','invalid-transition');
-   enumOf(p.decision,['active','rejected','paused']);if(p.decision==='active'){providerReady(l.providerId);check(publicationReady(l),'publication-required');if(l.serviceCode)check(s.servicePolicies.some(x=>x.code===l.serviceCode&&x.providerId===l.providerId&&x.enabled),'service-not-authorized');}
+   enumOf(p.decision,['active','rejected','paused']);if(p.decision==='active'){providerReady(l.providerId);check(publicationReady(l),'publication-required');check(!contentBlocked(s,'listing',l.id),'content-restricted');if(l.serviceCode)check(s.servicePolicies.some(x=>x.code===l.serviceCode&&x.providerId===l.providerId&&x.enabled),'service-not-authorized');}
    Object.assign(l,{status:p.decision,reason:text(p.reason,500),reviewer:a.id});emit(l.providerId,'listing-'+p.decision,l.id);result={id:l.id};break;
  }
  case 'resource.save':{
@@ -130,7 +132,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  case 'seat.hold':
  case 'order.create':{
    check(['student','teacher','parent'].includes(a.role)||a.role==='landlord'&&a.adult&&s.listings.some(l=>l.id===p.listingId&&l.kind==='aoun'),'customer-required');
-   const l=get(s,'listings',p.listingId);check(l.status==='active','listing-unavailable');check(publicationReady(l),'publication-required');providerReady(l.providerId);
+   const l=get(s,'listings',p.listingId);check(l.status==='active','listing-unavailable');check(publicationReady(l),'publication-required');check(!contentBlocked(s,'listing',l.id),'content-restricted');providerReady(l.providerId);
    const details=validateServiceDetails(s,a,l,p.details,check),spec=serviceCatalog.find(x=>x.code===l.serviceCode);
    const beneficiary=get(s,'users',p.beneficiaryId||a.id);
    if(!beneficiary.adult){check(a.adult===true&&s.relationships.some(r=>r.parentId===a.id&&r.childId===beneficiary.id&&r.status==='verified'),'guardian-consent-required');check(l.kind!=='sakani','minor-housing-disabled');check(p.guardianConsent===true,'guardian-consent-required');}
@@ -158,7 +160,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    if(l.kind==='darb'){o.pickup=text(p.pickup,150);o.destination=text(p.destination,150);if(validPoint(p.pickupPoint)&&validPoint(p.destinationPoint)){o.pickupPoint=structuredClone(p.pickupPoint);o.destinationPoint=structuredClone(p.destinationPoint);}o.routeSnapshot=l.route?structuredClone(l.route):null;check(o.pickup!==o.destination,'same-destination');}
    o.rentalDepositBaisa=l.serviceCode==='A06'?(l.rentalDepositBaisa||0):0;o.serviceCode=l.serviceCode||null;o.details=details;o.requiresDelivery=spec?.delivery===true;o.requiresAsset=spec?.asset===true;
    if(o.kind==='sakani'&&o.purpose==='visit')o.acceptBy=new Date(Math.min(Date.parse(start),Date.parse(now)+(l.acceptanceMinutes||1440)*60000)).toISOString();
-   o.pricingSnapshot={printPricing:l.printPricing||null,housingTerms:l.housingTerms||null};
+   o.pricingSnapshot={disclosure:l.financialDisclosure?structuredClone(l.financialDisclosure):null,printPricing:l.printPricing||null,housingTerms:l.housingTerms||null};
    o.customerNote=typeof p.note==='string'?p.note.slice(0,1000):'';s.orders.push(o);emit(o.providerId,'order-requested',o.id);result={id:o.id};break;
  }
  case 'quote.propose':{
@@ -288,10 +290,10 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    s.documents.push(record);result={id:record.id};break;
  }
  case 'document.review':{
-   admin(a);check(s.mode==='demo'&&p.testMode===true,'simulation-only');const d=get(s,'documents',p.id);check(d.status==='quarantined','invalid-transition');d.status=enumOf(p.decision,['approved_demo','rejected']);d.reason=text(p.reason,500);d.reviewer=a.id;d.reviewed=now;result={id:d.id};break;
+   admin(a);check(s.mode==='demo'&&p.testMode===true,'simulation-only');const d=get(s,'documents',p.id);check(d.status==='quarantined','invalid-transition');if(p.decision==='approved_demo')check(!contentBlocked(s,'document',d.id),'content-restricted');d.status=enumOf(p.decision,['approved_demo','rejected']);d.reason=text(p.reason,500);d.reviewer=a.id;d.reviewed=now;result={id:d.id};break;
  }
  case 'document.delete':{
-   const d=get(s,'documents',p.id);owner(a,d.ownerId);check(d.status!=='deleted','invalid-transition');check(!s.orders.some(o=>o.quote?.status==='pending'&&o.quote.expires>now&&o.quote.attachmentIds?.includes(d.id)),'document-in-use');check(!s.disputes.some(r=>r.status!=='settled'&&r.evidence.some(e=>e.ids.includes(d.id))),'document-in-use');check(!s.orders.some(o=>o.details?.documentId===d.id&&['requested','accepted','in_progress'].includes(o.status)),'document-in-use');check(!s.orders.some(o=>['accepted','in_progress'].includes(o.status)&&Object.values(o.inventoryReports||{}).some(r=>r.items.some(i=>i.photoIds.includes(d.id)))),'document-in-use');d.status='deleted';d.deletedAt=now;result={id:d.id};break;
+   const d=get(s,'documents',p.id);owner(a,d.ownerId);check(d.status!=='deleted','invalid-transition');check(!s.orders.some(o=>o.quote?.status==='pending'&&o.quote.expires>now&&o.quote.attachmentIds?.includes(d.id)),'document-in-use');check(!s.disputes.some(r=>r.status!=='settled'&&r.evidence.some(e=>e.ids.includes(d.id))),'document-in-use');check(!s.orders.some(o=>o.details?.documentId===d.id&&['requested','accepted','in_progress'].includes(o.status)),'document-in-use');check(!s.orders.some(o=>['accepted','in_progress'].includes(o.status)&&Object.values(o.inventoryReports||{}).some(r=>r.items.some(i=>i.photoIds.includes(d.id)))),'document-in-use');check(!s.contentCases.some(r=>r.targetType==='document'&&r.targetId===d.id&&['pending','restricted','appealed'].includes(r.status)),'content-evidence-held');d.status='deleted';d.deletedAt=now;result={id:d.id};break;
  }
  case 'order.repeat':{
    const source=get(s,'orders',p.id);owner(a,source.customerId);check(source.kind==='darb','transport-required');
@@ -309,6 +311,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    check(!['pending','disputed'].includes(o.absence?.status),'absence-review-required');
    const next=enumOf(p.status,['accepted','rejected','in_progress','completed']);
    const transitions={requested:['accepted','rejected'],accepted:['in_progress'],in_progress:['completed']};check(transitions[o.status]?.includes(next),'invalid-transition');
+   if(['accepted','in_progress'].includes(next)){check(!contentBlocked(s,'listing',o.listingId),'content-restricted');if(o.details?.documentId)check(!contentBlocked(s,'document',o.details.documentId),'content-restricted');}
    if(['accepted','in_progress'].includes(next)&&o.consent)check(consentValid(s,o,now),'guardian-consent-required');
    if(next==='accepted'&&o.acceptBy)check(now<o.acceptBy,'acceptance-expired');
    if(['accepted','in_progress'].includes(next)&&o.serviceCode==='A02')check(s.documents.some(d=>d.id===o.details?.documentId&&d.ownerId===o.customerId&&d.purpose==='printing'&&d.status==='approved_demo'),'document-not-cleared');
@@ -363,6 +366,8 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  case 'payment.simulate':{
    check(p.testMode===true&&s.mode==='demo','simulation-only');const o=get(s,'orders',p.id);owner(a,o.customerId);if(o.consent)check(consentValid(s,o,now),'guardian-consent-required');check(!['pending','disputed'].includes(o.absence?.status),'absence-review-required');check(o.status==='accepted','invalid-transition');
    check(!s.payments.some(x=>x.orderId===o.id&&x.status==='pending_verification'),'payment-verification-required');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');check(!o.substitution||o.substitution.status!=='pending'||o.substitution.expires<=now,'substitution-pending');check(!o.quote||o.quote.status!=='pending'||o.quote.expires<=now,'quote-pending');
+   check(!contentBlocked(s,'listing',o.listingId)&&(!o.details?.documentId||!contentBlocked(s,'document',o.details.documentId)),'content-restricted');
+   if(o.pricingSnapshot?.disclosure)check(o.checkoutConsent?.fingerprint===checkoutFingerprint(o),'checkout-required');
    const payment={id:id('payment'),orderId:o.id,amountBaisa:o.priceBaisa,status:p.pending===true?'pending_verification':p.success===true?'captured':'failed',currency:'OMR',test:true,at:now};s.payments.push(payment);emit(o.customerId,'payment-'+payment.status,o.id);result={id:payment.id};break;
  }
  case 'refund.simulate':{
@@ -416,9 +421,9 @@ export function view(s,actorId,clock=new Date().toISOString()){
  s=structuredClone(s);for(const o of s.orders)if(o.status==='requested'&&o.acceptBy&&o.acceptBy<=date(clock)){o.status='rejected';o.expired=true;o.reason='انتهت مهلة قبول المعاينة';}
  const a=get(s,'users',actorId);check(!a.disabled,'account-disabled');const now=date(clock),isAdmin=a.role==='admin';
  const orders=s.orders.filter(o=>isAdmin||participants(o).includes(a.id));const ids=new Set(orders.map(o=>o.id));
- const listings=s.listings.filter(l=>isAdmin||l.providerId===a.id||(l.status==='active'&&publicationReady(l)&&l.windows.some(w=>w.end>now)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>now))));
+ const listings=s.listings.filter(l=>isAdmin||l.providerId===a.id||(l.status==='active'&&!contentBlocked(s,'listing',l.id)&&publicationReady(l)&&l.windows.some(w=>w.end>now)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>now))));
  const paid=s.payments.filter(x=>x.status==='captured'&&ids.has(x.orderId));
  return structuredClone({...operationView(s,a,now),seatHolds:(s.seatHolds||[]).filter(h=>h.customerId===a.id).map(h=>({...h,status:h.status==='held'&&!activeHold(h,now)?'expired':h.status})),contracts:(s.contracts||[]).filter(c=>isAdmin||c.customerId===a.id||c.providerId===a.id),subscriptions:(s.subscriptions||[]).filter(x=>isAdmin||x.customerId===a.id||s.orders.some(o=>x.orderIds.includes(o.id)&&o.providerId===a.id)),settlements:(s.settlements||[]).filter(x=>isAdmin||x.providerId===a.id),documents:(s.documents||[]).filter(x=>isAdmin||x.ownerId===a.id||canReadDocument(s,a.id,x.id)),supportAssignees:(isAdmin||s.providers.some(p=>p.id===a.id))?s.users.filter(u=>!u.disabled&&u.role==='admin').map(u=>({id:u.id,name:u.name})):[],supportPolicies:(s.supportPolicies||[]).filter(x=>isAdmin||x.providerId===a.id),reconciliations:isAdmin?(s.reconciliations||[]):[],revision:s.revision,me:a,listings:listings.map(l=>({...l,inspection:(s.inspections||[]).filter(i=>i.listingId===l.id&&i.listingVersion===l.version&&i.status==='active'&&i.expires>now).map(i=>({inspector:i.inspector,authority:i.authority,inspectedAt:i.inspectedAt,expires:i.expires,test:true}))[0]})),inspections:(s.inspections||[]).filter(i=>isAdmin||s.listings.some(l=>l.id===i.listingId&&l.providerId===a.id)),disputes:(s.disputes||[]).filter(d=>isAdmin||[d.customerId,d.providerId].includes(a.id)),orders:orders.map(o=>({...o,location:o.status==='in_progress'&&o.location&&Date.parse(now)-Date.parse(o.location.sampled)<=60000?o.location:undefined,trackingStale:o.status==='in_progress'&&(!o.location||Date.parse(now)-Date.parse(o.location.sampled)>60000)})),providers:s.providers.filter(p=>isAdmin||p.id===a.id),resources:s.resources.filter(r=>isAdmin||r.ownerId===a.id),relationships:s.relationships.filter(r=>isAdmin||r.parentId===a.id||r.childId===a.id),reviews:s.reviews.filter(r=>r.status==='visible'||isAdmin||r.authorId===a.id),tickets:s.tickets.filter(t=>isAdmin||t.authorId===a.id||s.orders.some(o=>o.id===t.orderId&&o.providerId===a.id)).map(t=>({...t,overdue:ticketDeadline(t,now)})),messages:s.messages.filter(m=>ids.has(m.orderId)),notifications:s.notifications.filter(n=>n.userId===a.id),payments:s.payments.filter(p=>ids.has(p.orderId)),refunds:s.refunds.filter(p=>ids.has(p.orderId)),consent:s.consents.find(c=>c.id===a.id),ads:s.ads.filter(x=>isAdmin||(a.adult&&s.consents.some(c=>c.id===a.id&&c.marketing)&&x.status==='active'&&x.start<=now&&x.end>now)),audit:isAdmin?s.audit:s.audit.filter(e=>e.actorId===a.id),stats:{orders:orders.length,completed:orders.filter(o=>o.status==='completed').length,pending:orders.filter(o=>o.status==='requested').length,capturedBaisa:paid.reduce((n,p)=>n+p.amountBaisa,0),refundedBaisa:s.refunds.filter(r=>ids.has(r.orderId)&&r.status==='completed').reduce((n,p)=>n+p.amountBaisa,0)}});
 }
-export function searchListings(s,query,kind,clock){const normalize=t=>t.normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/[\u064B-\u065F\u0670]/g,'').toLowerCase();const q=normalize(String(query)).trim();return s.listings.filter(l=>l.status==='active'&&publicationReady(l)&&l.windows.some(w=>w.end>clock)&&(!kind||l.kind===kind)&&normalize(l.title+' '+l.description+' '+l.area).includes(q)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>clock)));}
+export function searchListings(s,query,kind,clock){const normalize=t=>t.normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/[\u064B-\u065F\u0670]/g,'').toLowerCase();const q=normalize(String(query)).trim();return s.listings.filter(l=>l.status==='active'&&!contentBlocked(s,'listing',l.id)&&publicationReady(l)&&l.windows.some(w=>w.end>clock)&&(!kind||l.kind===kind)&&normalize(l.title+' '+l.description+' '+l.area).includes(q)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>clock)));}
 export function receipt(s,actorId,orderId){const v=view(s,actorId),o=v.orders.find(o=>o.id===orderId)||fail('not-found');const paid=v.payments.find(p=>p.orderId===o.id&&p.status==='captured')||fail('payment-required');return {number:paid.id,currency:'OMR',title:o.title,quantity:o.quantity,totalBaisa:paid.amountBaisa,test:paid.test===true,paidAt:paid.at,notice:'إيصال محاكاة - ليس فاتورة ضريبية ولا إثبات دفع فعلي'};}

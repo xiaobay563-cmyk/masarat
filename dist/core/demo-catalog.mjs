@@ -4,10 +4,12 @@ const definitions=[
  ['ride-0','owner','darb','رحلة خاصة',2500,4,'service'],['ride-1','owner','darb','مقعد على خط',1000,12,'service'],['ride-2','owner','darb','مركبة مهيأة',3500,2,'service'],
  ['visit-h1','landlord','sakani','معاينة إقامة النخيل',0,1,'visit'],['visit-h2','landlord','sakani','معاينة سكن الواحة',0,1,'visit'],['visit-h3','landlord','sakani','معاينة استوديو السكينة',0,1,'visit'],['visit-h4','landlord','sakani','معاينة إقامة الأفق',0,1,'visit']];
 export function upgradeDemo(input,clock=new Date().toISOString()){
- let s=structuredClone(input);if(s.mode!=='demo')throw Error('simulation-only');if(s.demoCatalogVersion===2)return s;
+ let s=structuredClone(input);if(s.mode!=='demo')throw Error('simulation-only');if(s.demoCatalogVersion===3)return s;
+ if(!s.users.some(u=>u.id==='content-reviewer'))s.users.push({id:'content-reviewer',name:'مراجع المحتوى المستقل',role:'admin',adult:true,disabled:false});
+ if(s.demoCatalogVersion===2){s.demoCatalogVersion=3;return s;}
  // Migrate only the bundled local examples; user-created generic offers must be classified.
  for(const l of s.listings.filter(l=>l.kind==='aoun'&&!l.serviceCode&&(definitions.some(d=>d[0]===l.catalogKey&&d[3]===l.title)||l.providerId==='provider'&&l.title==='طباعة وتجليد'&&l.description==='خدمة محلية للتجربة بدون دفع أو مراسلة خارجية')))l.sampleOnly=true;
- if(s.demoCatalogVersion===1){s.demoCatalogVersion=2;return s;}
+ if(s.demoCatalogVersion===1){s.demoCatalogVersion=3;return s;}
  if(!s.users.some(u=>u.id==='reviewer'))s.users.push({id:'reviewer',name:'مراجع التسويات التجريبي',role:'admin',adult:true,disabled:false});
  const end=new Date(Date.parse(clock)+365*86400000).toISOString();
  for(const [catalogKey,who,kind,title,price,capacity,purpose] of definitions){
@@ -16,5 +18,5 @@ export function upgradeDemo(input,clock=new Date().toISOString()){
   if(kind==='aoun')s.listings.at(-1).sampleOnly=true;
   s=execute(s,'admin',{type:'listing.review',key:'catalog05-approve-'+catalogKey,payload:{id:s.listings.at(-1).id,decision:'active',reason:'عرض محاكاة الإصدار 0.5'}},clock).state;
  }
- s.demoCatalogVersion=2;return s;
+ s.demoCatalogVersion=3;return s;
 }
