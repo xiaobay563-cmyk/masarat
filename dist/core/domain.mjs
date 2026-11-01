@@ -1,3 +1,4 @@
+import {externalActive,externalObligations} from './external-housing.mjs';
 import {consentValid,consentSnapshot,ticketSla,ticketDeadline} from './care.mjs';
 import {unresolvedDispute} from './service-governance.mjs';
 import {activeHold,validPoint,distanceKm} from './transport.mjs';
@@ -91,7 +92,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  case 'resource.save':{
    providerReady(a.id);const old=p.id?get(s,'resources',p.id):null;if(old)owner(a,old.ownerId);
    const r={id:old?.id||id('resource'),ownerId:a.id,type:enumOf(p.type,['vehicle','room','equipment','building','floor','bed']),label:text(p.label,100),capacity:integer(p.capacity,1,100),expires:date(p.expires),status:enumOf(p.status,['available','maintenance'])};
-   validateUnit(s,a,p,r,old,check);check(!s.orders.some(o=>o.resourceId&&unitsConflict(s.resources,o.resourceId,r.id)&&active(o)&&o.status!=='completed'),'resource-in-use');if(old)check(!s.resources.some(x=>x.parentId===old.id&&x.expires>r.expires),'unit-expiry-before-child');
+   validateUnit(s,a,p,r,old,check);check(!s.externalBookings.some(b=>externalActive(b)&&unitsConflict(s.resources,b.resourceId,r.id)),'resource-in-use');check(!s.orders.some(o=>o.resourceId&&unitsConflict(s.resources,o.resourceId,r.id)&&active(o)&&o.status!=='completed'),'resource-in-use');if(old)check(!s.resources.some(x=>x.parentId===old.id&&x.expires>r.expires),'unit-expiry-before-child');
    if(old)Object.assign(old,r);else s.resources.push(r);result={id:r.id};break;
  }
  case 'relationship.request':{
@@ -383,7 +384,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    check(record.end>record.start,'invalid-period');let url;try{url=new URL(record.url);}catch{fail('invalid-url');}check(url.protocol==='https:'&&!url.username&&!url.password,'invalid-url');
    if(old)Object.assign(old,record);else s.ads.push(record);result={id:record.id};break;
  }
- case 'account.disable':{check(!hasRentalHold(s,a.id),'deposit-held');
+ case 'account.disable':{check(!externalObligations(s,a.id),'external-obligations');check(!hasRentalHold(s,a.id),'deposit-held');
    check(!s.contracts.some(c=>(c.customerId===a.id||c.providerId===a.id)&&c.deposit?.status==='held'),'deposit-held');
    check(a.role!=='admin','admin-transfer-required');check(!s.orders.some(o=>participants(o).includes(a.id)&&active(o)&&o.status!=='completed'),'active-orders-exist');
    a.disabled=true;for(const h of s.seatHolds.filter(h=>h.customerId===a.id&&h.status==='held'))h.status='released';const c=s.consents.find(x=>x.id===a.id);if(c){c.analytics=false;c.marketing=false;c.whatsapp=false;}

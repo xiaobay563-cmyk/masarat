@@ -1,0 +1,6 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> masarat@0.13.0-local verify
+> node tools/verify-source.mjs
+
+Syntax and JSON files validated: 142

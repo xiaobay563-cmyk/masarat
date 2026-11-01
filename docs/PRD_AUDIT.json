@@ -1,11 +1,11 @@
 {
-  "version": "0.12.0-local",
+  "version": "0.13.0-local",
   "date": "2026-11-01",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 22,
-    "local": 14,
+    "partial": 21,
+    "local": 15,
     "deferred": 1,
     "unverified": 3
   },
@@ -277,15 +277,19 @@
     {
       "id": "S-F04",
       "title": "مخزون الوحدات",
-      "status": "partial",
-      "implemented": "مبنى وطابق وغرفة وسرير وحظر صيانة ومنع تعارض الأصل والفروع؛ حظر يدوي",
-      "remaining": "سجل مخصص للحجوزات الخارجية وماليّاتها؛ اختبار التزامن متعدد الأجهزة بعد الربط",
+      "status": "local",
+      "implemented": "مبنى وطابق وغرفة وسرير وحظر صيانة وتعارض الأصل والفروع؛ سجل حجوزات خارجية مع تعديل بنسخ ودخول وخروج وإلغاء وحجب مرتبط، وسجل يدوي مستقل للأجرة والتأمين والاسترداد",
+      "remaining": "المزامنة والتنافس بين أجهزة مستقلة بعد الربط؛ المبالغ الخارجية إقرار يدوي وليست دفعات مؤكدة من مصرف أو سجل إيرادات التطبيق",
       "evidence": [
         "dist/core/housing-units.mjs",
-        "dist/core/operations.mjs"
+        "dist/core/operations.mjs",
+        "dist/core/external-housing.mjs",
+        "dist/external-housing-panel.mjs"
       ],
       "tests": [
-        "tests/housing-units.test.mjs"
+        "tests/housing-units.test.mjs",
+        "tests/external-housing.test.mjs",
+        "tests/external-housing-ui.test.mjs"
       ]
     },
     {

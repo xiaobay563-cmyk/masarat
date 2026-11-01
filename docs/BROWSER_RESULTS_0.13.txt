@@ -1,0 +1,1 @@
+PASS: mobile external booking and manual deposit forms; persisted reservation/block/entry after reload; no overflow or JavaScript errors
