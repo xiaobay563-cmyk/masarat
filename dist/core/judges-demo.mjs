@@ -1,8 +1,9 @@
+import {checkoutFingerprint} from './checkout.mjs';
 import {publicationFields} from './publication.mjs';
 import {demoState} from './demo.mjs';import {upgradeDemo} from './demo-catalog.mjs';import {execute} from './domain.mjs';import {serviceCatalog} from './service-catalog.mjs';
 export function judgesDemo(clock=new Date().toISOString()){
  const now=Date.parse(clock),base=new Date(now-3600000).toISOString(),start=new Date(now-300000).toISOString(),end=new Date(now+7200000).toISOString(),expiry=new Date(now+365*86400000).toISOString();let s=upgradeDemo(demoState(base),base),n=0;
- const run=(who,type,payload={},at=base)=>{const r=execute(s,who,{type,payload,key:'judges-'+(++n)},at);s=r.state;return r.result.id;};
+ const run=(who,type,payload={},at=base)=>{if(type==='payment.simulate')payload={...payload,pricingConsent:checkoutFingerprint(s.orders.find(o=>o.id===payload.id))};const r=execute(s,who,{type,payload,key:'judges-'+(++n)},at);s=r.state;return r.result.id;};
  for(const spec of serviceCatalog){const who=({aoun:'provider',darb:'owner',sakani:'landlord'})[spec.kind];run('admin','service.authorize',{code:spec.code,providerId:who,enabled:true,reason:'بيانات عرض للمحكمين فقط؛ ليست أهلية تشغيل تجاري'});const id=run(who,'listing.save',{serviceCode:spec.code,publication:{serviceCode:spec.code,fields:Object.fromEntries(publicationFields(spec.code).map(([k,label])=>[k,'بيانات اختبار: '+label]))},stock:50,kind:spec.kind,title:spec.title,description:'عرض تجريبي للمحكمين — '+spec.description,area:'مسقط',priceBaisa:spec.kind==='sakani'?95000:spec.kind==='darb'?2500:1000,capacity:20,windows:[{start:base,end:expiry}],cancellationHours:24,cancellationFeeBaisa:0});
  if(spec.code==='A02')run(who,'pricing.configure',{id,type:'printing',baseBaisa:100,monoPageBaisa:20,colorPageBaisa:100,a3SurchargeBaisa:20,bindingBaisa:500});
  if(['S01','S02','S03','S04'].includes(spec.code))run(who,'pricing.configure',{id,type:'housing',billingDays:30,minDays:1,depositBaisa:50000,unitType:spec.code==='S02'?'bed':spec.code==='S03'?'studio':'room',utilities:'الكهرباء والماء والإنترنت مشمولة في بيانات العرض'});

@@ -1,3 +1,4 @@
+import {discover} from './discovery.mjs';
 import {contentBlocked} from './content-policy.mjs';
 import {checkoutFingerprint} from './checkout.mjs';
 import {busyDelivery} from './delivery-jobs.mjs';
@@ -160,7 +161,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    if(l.kind==='darb'){o.pickup=text(p.pickup,150);o.destination=text(p.destination,150);if(validPoint(p.pickupPoint)&&validPoint(p.destinationPoint)){o.pickupPoint=structuredClone(p.pickupPoint);o.destinationPoint=structuredClone(p.destinationPoint);}o.routeSnapshot=l.route?structuredClone(l.route):null;check(o.pickup!==o.destination,'same-destination');}
    o.rentalDepositBaisa=l.serviceCode==='A06'?(l.rentalDepositBaisa||0):0;o.serviceCode=l.serviceCode||null;o.details=details;o.requiresDelivery=spec?.delivery===true;o.requiresAsset=spec?.asset===true;
    if(o.kind==='sakani'&&o.purpose==='visit')o.acceptBy=new Date(Math.min(Date.parse(start),Date.parse(now)+(l.acceptanceMinutes||1440)*60000)).toISOString();
-   o.pricingSnapshot={disclosure:l.financialDisclosure?structuredClone(l.financialDisclosure):null,printPricing:l.printPricing||null,housingTerms:l.housingTerms||null};
+   o.pricingSnapshot={disclosure:l.financialDisclosure?structuredClone(l.financialDisclosure):null,printPricing:l.printPricing||null,housingCosts:l.housingCosts?structuredClone(l.housingCosts):null,housingTerms:l.housingTerms||null};
    o.customerNote=typeof p.note==='string'?p.note.slice(0,1000):'';s.orders.push(o);emit(o.providerId,'order-requested',o.id);result={id:o.id};break;
  }
  case 'quote.propose':{
@@ -367,7 +368,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    check(p.testMode===true&&s.mode==='demo','simulation-only');const o=get(s,'orders',p.id);owner(a,o.customerId);if(o.consent)check(consentValid(s,o,now),'guardian-consent-required');check(!['pending','disputed'].includes(o.absence?.status),'absence-review-required');check(o.status==='accepted','invalid-transition');
    check(!s.payments.some(x=>x.orderId===o.id&&x.status==='pending_verification'),'payment-verification-required');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');check(!o.substitution||o.substitution.status!=='pending'||o.substitution.expires<=now,'substitution-pending');check(!o.quote||o.quote.status!=='pending'||o.quote.expires<=now,'quote-pending');
    check(!contentBlocked(s,'listing',o.listingId)&&(!o.details?.documentId||!contentBlocked(s,'document',o.details.documentId)),'content-restricted');
-   if(o.pricingSnapshot?.disclosure)check(o.checkoutConsent?.fingerprint===checkoutFingerprint(o),'checkout-required');
+   if(p.pricingConsent!==undefined){check(p.pricingConsent===checkoutFingerprint(o),'checkout-changed');o.checkoutConsent={fingerprint:p.pricingConsent,by:a.id,at:now,source:'payment-confirmation'};}check(o.checkoutConsent?.fingerprint===checkoutFingerprint(o),'checkout-required');
    const payment={id:id('payment'),orderId:o.id,amountBaisa:o.priceBaisa,status:p.pending===true?'pending_verification':p.success===true?'captured':'failed',currency:'OMR',test:true,at:now};s.payments.push(payment);emit(o.customerId,'payment-'+payment.status,o.id);result={id:payment.id};break;
  }
  case 'refund.simulate':{
@@ -412,18 +413,18 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  }
  default:result=operations({s,a,p,now,id,check,text,integer,date,enumOf,get,owner,admin,providerReady,emit,execute,key,type:command.type});if(!result)fail('unknown-command');
  }
- postJournal(s,now);
+ initializeOperations(s);postJournal(s,now);
  s.revision++;s.audit.push({id:id('audit'),revision:s.revision,actorId:a.id,action:command.type,entityId:result?.id,at:now});
  s.idempotency.push({actorId:a.id,key,fingerprint,result:structuredClone(result)});
  return {state:s,result,replayed:false};
 }
 export function view(s,actorId,clock=new Date().toISOString()){
- s=structuredClone(s);for(const o of s.orders)if(o.status==='requested'&&o.acceptBy&&o.acceptBy<=date(clock)){o.status='rejected';o.expired=true;o.reason='انتهت مهلة قبول المعاينة';}
+ s=structuredClone(s);initializeOperations(s);for(const o of s.orders)if(o.status==='requested'&&o.acceptBy&&o.acceptBy<=date(clock)){o.status='rejected';o.expired=true;o.reason='انتهت مهلة قبول المعاينة';}
  const a=get(s,'users',actorId);check(!a.disabled,'account-disabled');const now=date(clock),isAdmin=a.role==='admin';
  const orders=s.orders.filter(o=>isAdmin||participants(o).includes(a.id));const ids=new Set(orders.map(o=>o.id));
  const listings=s.listings.filter(l=>isAdmin||l.providerId===a.id||(l.status==='active'&&!contentBlocked(s,'listing',l.id)&&publicationReady(l)&&l.windows.some(w=>w.end>now)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>now))));
  const paid=s.payments.filter(x=>x.status==='captured'&&ids.has(x.orderId));
  return structuredClone({...operationView(s,a,now),seatHolds:(s.seatHolds||[]).filter(h=>h.customerId===a.id).map(h=>({...h,status:h.status==='held'&&!activeHold(h,now)?'expired':h.status})),contracts:(s.contracts||[]).filter(c=>isAdmin||c.customerId===a.id||c.providerId===a.id),subscriptions:(s.subscriptions||[]).filter(x=>isAdmin||x.customerId===a.id||s.orders.some(o=>x.orderIds.includes(o.id)&&o.providerId===a.id)),settlements:(s.settlements||[]).filter(x=>isAdmin||x.providerId===a.id),documents:(s.documents||[]).filter(x=>isAdmin||x.ownerId===a.id||canReadDocument(s,a.id,x.id)),supportAssignees:(isAdmin||s.providers.some(p=>p.id===a.id))?s.users.filter(u=>!u.disabled&&u.role==='admin').map(u=>({id:u.id,name:u.name})):[],supportPolicies:(s.supportPolicies||[]).filter(x=>isAdmin||x.providerId===a.id),reconciliations:isAdmin?(s.reconciliations||[]):[],revision:s.revision,me:a,listings:listings.map(l=>({...l,inspection:(s.inspections||[]).filter(i=>i.listingId===l.id&&i.listingVersion===l.version&&i.status==='active'&&i.expires>now).map(i=>({inspector:i.inspector,authority:i.authority,inspectedAt:i.inspectedAt,expires:i.expires,test:true}))[0]})),inspections:(s.inspections||[]).filter(i=>isAdmin||s.listings.some(l=>l.id===i.listingId&&l.providerId===a.id)),disputes:(s.disputes||[]).filter(d=>isAdmin||[d.customerId,d.providerId].includes(a.id)),orders:orders.map(o=>({...o,location:o.status==='in_progress'&&o.location&&Date.parse(now)-Date.parse(o.location.sampled)<=60000?o.location:undefined,trackingStale:o.status==='in_progress'&&(!o.location||Date.parse(now)-Date.parse(o.location.sampled)>60000)})),providers:s.providers.filter(p=>isAdmin||p.id===a.id),resources:s.resources.filter(r=>isAdmin||r.ownerId===a.id),relationships:s.relationships.filter(r=>isAdmin||r.parentId===a.id||r.childId===a.id),reviews:s.reviews.filter(r=>r.status==='visible'||isAdmin||r.authorId===a.id),tickets:s.tickets.filter(t=>isAdmin||t.authorId===a.id||s.orders.some(o=>o.id===t.orderId&&o.providerId===a.id)).map(t=>({...t,overdue:ticketDeadline(t,now)})),messages:s.messages.filter(m=>ids.has(m.orderId)),notifications:s.notifications.filter(n=>n.userId===a.id),payments:s.payments.filter(p=>ids.has(p.orderId)),refunds:s.refunds.filter(p=>ids.has(p.orderId)),consent:s.consents.find(c=>c.id===a.id),ads:s.ads.filter(x=>isAdmin||(a.adult&&s.consents.some(c=>c.id===a.id&&c.marketing)&&x.status==='active'&&x.start<=now&&x.end>now)),audit:isAdmin?s.audit:s.audit.filter(e=>e.actorId===a.id),stats:{orders:orders.length,completed:orders.filter(o=>o.status==='completed').length,pending:orders.filter(o=>o.status==='requested').length,capturedBaisa:paid.reduce((n,p)=>n+p.amountBaisa,0),refundedBaisa:s.refunds.filter(r=>ids.has(r.orderId)&&r.status==='completed').reduce((n,p)=>n+p.amountBaisa,0)}});
 }
-export function searchListings(s,query,kind,clock){const normalize=t=>t.normalize('NFKC').replace(/[أإآ]/g,'ا').replace(/[\u064B-\u065F\u0670]/g,'').toLowerCase();const q=normalize(String(query)).trim();return s.listings.filter(l=>l.status==='active'&&!contentBlocked(s,'listing',l.id)&&publicationReady(l)&&l.windows.some(w=>w.end>clock)&&(!kind||l.kind===kind)&&normalize(l.title+' '+l.description+' '+l.area).includes(q)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.every(d=>d.expires>clock)));}
+export function searchListings(s,query,kind,clock){return discover(s,{query,kind},clock).listings;}
 export function receipt(s,actorId,orderId){const v=view(s,actorId),o=v.orders.find(o=>o.id===orderId)||fail('not-found');const paid=v.payments.find(p=>p.orderId===o.id&&p.status==='captured')||fail('payment-required');return {number:paid.id,currency:'OMR',title:o.title,quantity:o.quantity,totalBaisa:paid.amountBaisa,test:paid.test===true,paidAt:paid.at,notice:'إيصال محاكاة - ليس فاتورة ضريبية ولا إثبات دفع فعلي'};}

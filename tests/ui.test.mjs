@@ -8,7 +8,7 @@ test('offline workflow UI renders all roles and submits booking with escaped val
  await import('../dist/workflows.mjs');
  assert.match(w.document.querySelector('main').textContent,/طباعة وتجليد/);
  const form=w.document.querySelector('form[data-command="order.create"]');
- form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,10));
+ form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.ok(w.document.querySelector('[data-booking-accept]'));w.document.querySelector('[data-booking-accept]').click();await new Promise(r=>setTimeout(r,10));
  let state=JSON.parse(w.localStorage.getItem('masarat-domain-v1'));assert.equal(state.orders.length,1);assert.equal(state.orders[0].status,'requested');
  const selector=w.document.querySelector('#actor');for(const actor of ['provider','owner','driver','landlord','parent','admin','child']){selector.value=actor;selector.dispatchEvent(new w.Event('change'));for(const button of [...w.document.querySelectorAll('[data-tab]')]){button.click();assert.ok(w.document.querySelector('main').textContent.length>10);}}
  // Dates entered through datetime-local are converted to valid ISO instants.

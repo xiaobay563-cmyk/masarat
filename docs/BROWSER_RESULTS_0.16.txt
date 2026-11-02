@@ -1,0 +1,1 @@
+PASS: main-app bridge and center cancel/confirm booking, absent-coverage search and waiting request, 60-day housing comparison and sourced commute estimate, CSV mismatch note and correction/reconciliation/close; reload persistence, no 390px overflow or JavaScript errors

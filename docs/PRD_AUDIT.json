@@ -1,11 +1,11 @@
 {
-  "version": "0.15.0-local",
-  "date": "2026-11-01",
+  "version": "0.16.0-local",
+  "date": "2026-11-02",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 16,
-    "local": 20,
+    "partial": 12,
+    "local": 24,
     "deferred": 1,
     "unverified": 3
   },
@@ -48,37 +48,38 @@
     {
       "id": "C03",
       "title": "البحث والتغطية",
-      "status": "partial",
-      "implemented": "بحث عربي وفئات ومناطق وانتظار ومنع عرض مزود غير معتمد؛ مطابقة قرب نقطتي النقل",
-      "remaining": "مصدر جغرافي معتمد وتغطية تشغيلية ومطابقة شبكة الطرق ورسالة موحدة لانعدام التغطية",
+      "status": "local",
+      "implemented": "بحث عربي مطبع للهمزات والتشكيل والتطويل وأجزاء الكلمات؛ فلاتر المسار والتخصص والمنطقة والسعر والتوفر والسعة؛ مناطق تغطية مراجعة؛ إخفاء المزود المعطل والمنتهي والمحتوى المحجوب؛ انتظار خاص بالمنطقة وتنبيه محلي عند التوفر",
+      "remaining": "توثيق المصدر الجغرافي الرسمي والتغطية التشغيلية الفعلية ومزامنة الانتظار بين الأجهزة؛ مطابقة شبكة الطرق ضمن تكامل الخرائط",
       "evidence": [
+        "dist/core/discovery.mjs",
+        "dist/discovery-panel.mjs",
         "dist/core/domain.mjs",
-        "dist/core/transport.mjs",
-        "dist/data/oman-places.json"
+        "dist/bridge.js"
       ],
       "tests": [
-        "tests/domain.test.mjs",
-        "tests/transport.test.mjs"
+        "tests/release16.test.mjs",
+        "tests/release16-ui.test.mjs"
       ]
     },
     {
       "id": "C04",
       "title": "الأسعار والشروط",
-      "status": "partial",
-      "implemented": "تثبيت السعر والشروط، عروض تغيير بموافقة، قسائم وفواتير؛ بيان موحد للخدمة والرسوم والضريبة والخصم والتأمين؛ حفظ إعدادات المزود وموافقة العميل وإبطالها عند تغير المبلغ؛ مطابقة ضريبة الفاتورة مع البيان",
-      "remaining": "تعميم البيان والموافقة الإلزامية على مسارات الاشتراكات والحجوزات القديمة غير المهيأة؛ اعتماد الإعداد المالي الفعلي. النسب الحالية يدوية وشاملة ضمن الإجمالي",
+      "status": "local",
+      "implemented": "معاينة ذرية للسعر والشروط قبل تأكيد الحجز والاشتراك والباقة والسلة والمقعد والتكرار والتعديل والبديل وعرض السعر؛ موافقة محفوظة لكل طلب؛ منع الدفع دون موافقة سارية حتى للطلبات القديمة؛ مطابقة رسوم السكن والفاتورة مع البيان؛ ربط الواجهة الرئيسية ومركز الخدمات بالمسار نفسه",
+      "remaining": "اعتماد النسب والسياسة المالية الفعلية وربط الدفع؛ الطلب المباشر عبر المحرك يظل طلبًا محليًا غير مدفوع ولا يسمح بتحصيله بلا موافقة حالية",
       "evidence": [
-        "dist/core/domain.mjs",
-        "dist/core/pricing.mjs",
-        "dist/core/ledger.mjs",
         "dist/core/checkout.mjs",
-        "dist/policy-panel.mjs"
+        "dist/core/booking-confirmation.mjs",
+        "dist/booking-review.mjs",
+        "dist/core/domain.mjs",
+        "dist/core/ledger.mjs",
+        "dist/workflows.mjs",
+        "dist/bridge.js"
       ],
       "tests": [
-        "tests/commerce.test.mjs",
-        "tests/operations.test.mjs",
-        "tests/release15.test.mjs",
-        "tests/release15-ui.test.mjs"
+        "tests/release16.test.mjs",
+        "tests/release16-ui.test.mjs"
       ]
     },
     {
@@ -253,15 +254,17 @@
     {
       "id": "S-F02",
       "title": "مقارنة السكن",
-      "status": "partial",
-      "implemented": "مقارنة مدة موحدة وإيجار ووديعة ودورة فوترة وأدنى مدة ومرافق",
-      "remaining": "احتساب زمن التنقل الفعلي ورسوم تشغيل موحدة لكل عرض",
+      "status": "local",
+      "implemented": "مقارنة وحدات على مدة موحدة بين يوم و365 يومًا؛ فصل أجرة المدة والرسوم المتكررة والرسوم الأولى والتأمين والإجمالي والمكافئ الشهري؛ احتساب الرسوم نفسها في الحجز؛ زمن تنقل مسجل بمصدر وتاريخ وصلاحية مع وسمه تقديرًا وإخفائه عند الانتهاء",
+      "remaining": "زمن المرور الحي ومسارات الطرق يحتاجان مزود خرائط؛ القياسات الحالية تقديرات يدوّنها المزود وتخضع للمراجعة ولا تعادل تحققًا ميدانيًا",
       "evidence": [
+        "dist/core/housing-comparison.mjs",
         "dist/core/pricing.mjs",
-        "dist/operations-panels.mjs"
+        "dist/discovery-panel.mjs"
       ],
       "tests": [
-        "tests/commerce.test.mjs"
+        "tests/release16.test.mjs",
+        "tests/release16-ui.test.mjs"
       ]
     },
     {
@@ -516,16 +519,18 @@
     {
       "id": "PAY04",
       "title": "المطابقة المالية",
-      "status": "partial",
-      "implemented": "دفتر مزدوج وكشف يدوي بيوم عُمان يكشف فرق المبلغ والعملة والتكرار والمرجع المفقود والحركات غير المطابقة",
-      "remaining": "استيراد الكشف الحقيقي وجدولة يومية ومعالجة الاستثناءات وإقفال الفترات",
+      "status": "local",
+      "implemented": "استيراد CSV بمبالغ صحيحة بالبيسة وتاريخ عُمان؛ كشف الفروق والتكرار والحركات غير المطابقة والتحصيل بلا حجز والاسترداد بلا مرجع؛ متابعة الفروق دون إخفائها؛ إعادة المطابقة ثم إقفال اليوم المنتهي بسجل ورفض النتائج القديمة؛ فحص يوم أمس محليًا مع تنبيه الكشف المفقود",
+      "remaining": "ربط مصدر البنك أو بوابة الدفع وجدولة الخادم عند إغلاق التطبيق؛ الاستيراد لا يثبت تحصيلًا ولا يحرّك الأموال؛ الصيغة الموحدة قد تحتاج تحويل كشف المزود",
       "evidence": [
+        "dist/core/statements.mjs",
         "dist/core/payment-verification.mjs",
-        "dist/core/ledger.mjs"
+        "dist/statements-panel.mjs",
+        "dist/workflows.mjs"
       ],
       "tests": [
-        "tests/payment-verification.test.mjs",
-        "tests/operations.test.mjs"
+        "tests/release16.test.mjs",
+        "tests/release16-ui.test.mjs"
       ]
     },
     {

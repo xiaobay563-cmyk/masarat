@@ -1,4 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {JSDOM} from 'jsdom';import {execute} from '../dist/core/domain.mjs';import {demoState} from '../dist/core/demo.mjs';
+import {withPriceConsent} from './fixtures/price-consent.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {JSDOM} from 'jsdom';import {execute as executeDomain} from '../dist/core/domain.mjs';import {demoState} from '../dist/core/demo.mjs';
 test('Arabic forms save inspection and pending payment verification with a visible reconciliation result',async()=>{
  const dom=new JSDOM(readFileSync(new URL('../dist/workflows.html',import.meta.url),'utf8'),{url:'https://masarat.test/workflows.html'}),w=dom.window;
  for(const key of ['window','document','location','localStorage','sessionStorage','FormData','confirm'])Object.defineProperty(globalThis,key,{value:key==='confirm'?()=>true:w[key],configurable:true});Object.defineProperty(globalThis,'navigator',{value:{locks:{request:async(_,fn)=>fn()}},configurable:true});
@@ -13,3 +14,5 @@ test('Arabic forms save inspection and pending payment verification with a visib
  actor('student');tab();assert.match(w.document.querySelector('main').textContent,/معاين الاختبار/);assert.equal(w.document.querySelector('form[data-command="inspection.record"]'),null);
  }finally{w.dispatchEvent(new w.Event('pagehide'));w.close();}
 });
+
+const execute=withPriceConsent(executeDomain);

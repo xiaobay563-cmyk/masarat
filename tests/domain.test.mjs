@@ -1,6 +1,7 @@
+import {withPriceConsent} from './fixtures/price-consent.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {execute,view,receipt,searchListings} from '../dist/core/domain.mjs';
+import {execute as executeDomain,view,receipt,searchListings} from '../dist/core/domain.mjs';
 import {demoState} from '../dist/core/demo.mjs';
 import {DomainStore} from '../server/domain-store.mjs';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -41,3 +42,5 @@ test('reschedule preserves price and rejects paid booking',()=>{const f=fixture(
 test('recurring transport batch has all-or-nothing capacity policy',()=>{const f=fixture(),id=f.book('darb','student',{pickup:'a',destination:'b',quantity:4});const before=JSON.stringify(f.s);rejects(()=>f.run('student','order.repeat',{id,periods:[{start:'2026-10-28T11:00:00.000Z',end:'2026-10-28T12:00:00.000Z'},{start:S,end:E}]}),'capacity-exceeded');assert.equal(JSON.stringify(f.s),before);const r=f.run('student','order.repeat',{id,periods:[{start:'2026-10-28T11:00:00.000Z',end:'2026-10-28T12:00:00.000Z'}]});assert.equal(r.orderIds.length,1);});
 test('repair quote requires explicit customer approval before charging',()=>{const f=fixture(),id=f.book();f.accept(id);f.run('provider','quote.propose',{id,amountBaisa:2100,description:'Replacement',expires:E});assert.equal(f.s.orders[0].priceBaisa,800);rejects(()=>f.pay(id),'quote-pending');rejects(()=>f.run('teacher','quote.decide',{id,decision:'accepted'}),'owner-required');f.run('student','quote.decide',{id,decision:'accepted'});assert.equal(f.s.orders[0].priceBaisa,2100);f.pay(id);assert.equal(f.s.payments[0].amountBaisa,2100);});
 test('housing requires assigned room and two-party inventory confirmation',()=>{const f=fixture(),id=f.book('sakani');f.accept(id);f.pay(id);const resource=f.run('landlord','resource.save',{type:'room',label:'101',capacity:1,expires:'2027-01-01T00:00:00.000Z',status:'available'}).id;f.run('landlord','housing.assign',{id,resourceId:resource});rejects(()=>f.run('landlord','order.transition',{id,status:'in_progress'},S),'inventory-confirmation-required');for(const who of ['student','landlord'])f.run(who,'housing.inventory',{id,phase:'arrival',note:'Good',confirmed:true},S);f.run('landlord','order.transition',{id,status:'in_progress'},S);rejects(()=>f.run('landlord','order.transition',{id,status:'completed'},E),'inventory-confirmation-required');for(const who of ['student','landlord'])f.run(who,'housing.inventory',{id,phase:'departure',note:'Good',confirmed:true},E);f.run('landlord','order.transition',{id,status:'completed'},E);});
+
+const execute=withPriceConsent(executeDomain);

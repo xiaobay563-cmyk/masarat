@@ -1,0 +1,12 @@
+✔ catalog booking shows review, cancel leaves no order, confirm persists the accepted price (378.255527ms)
+✔ search and unserved-area waiting request work through forms without leaking other users requests (150.32979ms)
+✔ housing costs and dated travel estimate forms produce same-period comparison totals (176.727047ms)
+✔ CSV import, reconciliation and closing past day work through admin forms (181.741489ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7394.857178

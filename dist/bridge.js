@@ -3,7 +3,7 @@
  let ready=false;
  document.addEventListener('submit',event=>{if(!ready&&['service-form','house-form','ride-form','core-confirm'].includes(event.target.id)){event.preventDefault();event.stopImmediatePropagation();toast('محرك الحجز قيد التهيئة. حاول مجددًا بعد لحظات.');}},true);
 
- const {LocalStore}=await import('./core/local-store.mjs');const db=new LocalStore();let busy=false;
+ const {execute}=await import('./core/domain.mjs');const {bookingSummary}=await import('./core/booking-confirmation.mjs');const {breakdownHtml}=await import('./policy-panel.mjs');const {calculatePrice}=await import('./core/pricing.mjs');const {discover}=await import('./core/discovery.mjs');const {LocalStore}=await import('./core/local-store.mjs');const db=new LocalStore();let busy=false;
  const roleActor=()=>state.role==='teacher'?'teacher':state.role==='parent'?'parent':['provider','driver','owner','landlord'].includes(state.role)?state.role:'student';
  const actor=()=>roleActor();
  const current=()=>db.view(actor());
@@ -20,7 +20,7 @@
  let draft=null;
  const parseTime=value=>{let h=Number(String(value).slice(0,2));if(String(value).includes('مساء')&&h<12)h+=12;return String(h).padStart(2,'0')+':00';};
  const period=(day,time)=>{const d=new Date(day+'T'+time+':00+04:00');if(!Number.isFinite(+d))throw Error('invalid-date');return {start:d.toISOString(),end:new Date(+d+3600000).toISOString()};};
- function bookingForm(e){const form=e.target;if(!['service-form','house-form','ride-form','core-confirm'].includes(form.id))return;
+ function bookingForm(e){const form=e.target;if(form.id==='search-form'){e.preventDefault();e.stopImmediatePropagation();sessionStorage.setItem('masarat-workflow-actor',actor());location.href='workflows.html?tab=discovery&q='+encodeURIComponent(new FormData(form).get('q')||'');return;}if(!['service-form','house-form','ride-form','core-confirm'].includes(form.id))return;
  e.preventDefault();e.stopImmediatePropagation();if(busy)return;
  if(form.id==='core-confirm'){submit();return;}
  try{
@@ -33,15 +33,18 @@
   if(state.ride==='subscription'){subscription=true;const allowed=[[0,1,2,3,4],[0,2,4],[1,3]][$('#ride-days').selectedIndex];const first=Date.parse(payload.start);payload.periods=[];for(let i=0;i<28;i++){const t=first+i*86400000;if(allowed.includes(new Date(t+4*3600000).getUTCDay()))payload.periods.push({start:new Date(t).toISOString(),end:new Date(t+3600000).toISOString()});}}
  }
  const listing=v.listings.find(l=>l.catalogKey===catalogKey&&l.status==='active');if(!listing)throw Error('listing-unavailable');payload.listingId=listing.id;
- if(subscription)payload.expectedUnitPriceBaisa=listing.priceBaisa;
- draft={type:subscription?'subscription.create':'order.create',payload,actor:actor(),revision:v.revision,key:crypto.randomUUID()};
- const total=listing.priceBaisa*payload.quantity*(subscription?payload.periods.length:1);
- modal('راجع الطلب',`<h3>${safe(listing.title)}</h3><p>${subscription?'عدد الرحلات: '+payload.periods.length:new Date(payload.start).toLocaleString('ar-OM',{timeZone:'Asia/Muscat'})}</p><div class="summary-row total"><span>الإجمالي التجريبي</span><strong>${money(total/1000)} ر.ع</strong></div><p>يُحفظ الطلب في سجل موحد، ويحتاج قبول المزود. لا دفع أو تنفيذ فعلي.</p><form id="core-confirm"><label class="checkline"><input type="checkbox" required> أوافق على تفاصيل هذا الطلب التجريبي.</label><button class="btn full">تأكيد الطلب</button></form>`);
+ if(subscription)payload.expectedUnitPriceBaisa=listing.priceBaisa;else payload.expectedPriceBaisa=calculatePrice(listing,payload);
+ const commandType=subscription?'subscription.create':'order.create',before=db.load(),preview=execute(before,actor(),{type:commandType,payload,key:'bridge-preview'}),summary=bookingSummary(before,preview.state,actor());
+ draft={type:'booking.confirm',payload:{commandType,payload,confirmed:true,fingerprint:JSON.stringify(summary)},actor:actor(),revision:v.revision,key:crypto.randomUUID()};
+ const total=summary.reduce((n,o)=>n+o.breakdown.totalBaisa,0);
+ modal('راجع الطلب',`<h3>${safe(listing.title)}</h3><p>عدد الطلبات: ${summary.length} · الإجمالي ${money(total/1000)} ر.ع</p>${summary.map(o=>`<section><p>${safe(new Date(o.start).toLocaleString('ar-OM',{timeZone:'Asia/Muscat'}))}</p>${breakdownHtml(o)}</section>`).join('')}<p>يُحفظ الطلب في سجل موحد، ويحتاج قبول المزود. لا دفع أو تنفيذ فعلي.</p><form id="core-confirm"><label class="checkline"><input type="checkbox" required> أوافق على الأسعار والتأمينات وشروط الإلغاء المعروضة.</label><button class="btn full">تأكيد الطلب</button></form>`);
  }catch(error){showError(error);}}
  function showError(e){const messages={'capacity-exceeded':'هذا الموعد مكتمل السعة؛ اختر وقتًا آخر.','revision-conflict':'تغيرت البيانات؛ راجع الطلب وأعد التأكيد.','customer-required':'اختر حساب طالب أو معلم أو ولي أمر للحجز.','same-destination':'اختر وجهة مختلفة.','invalid-period':'الموعد غير صالح أو مضى؛ اختر موعدًا مستقبليًا.','listing-unavailable':'الخدمة غير متاحة للحجز الآن.'};toast(messages[e.message]||'تعذر إنشاء الطلب: '+e.message);}
  async function submit(){if(!draft)return;busy=true;const b=$('#core-confirm button');if(b)b.disabled=true;try{const r=await db.command(draft.actor,{type:draft.type,payload:draft.payload,key:draft.key},draft.revision);closeModal();route('orders');toast('حُفظ الطلب في السجل الموحد · '+r.id);draft=null;}catch(e){showError(e);if(b)b.disabled=false;}finally{busy=false;}}
  document.addEventListener('submit',bookingForm,true);
  document.addEventListener('click',e=>{const b=e.target.closest('[data-core-open]');if(b){e.preventDefault();e.stopImmediatePropagation();go(b.dataset.coreOpen);}},true);
- const renderBeforeCore=render;render=function(){renderBeforeCore();document.querySelectorAll('a[href="workflows.html"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();go('catalog');}));};
+ function syncBookability(){const visible=discover(db.load()).listings;document.querySelectorAll('[data-service],[data-house]').forEach(b=>{const key=b.dataset.service||'visit-'+b.dataset.house;const available=visible.some(l=>l.catalogKey===key);b.disabled=!available;b.setAttribute('aria-disabled',String(!available));if(!available)b.title='غير متاح للحجز حاليًا؛ استخدم البحث والتغطية';});}
+ new MutationObserver(syncBookability).observe(document.getElementById('app'),{childList:true,subtree:true});
+ const previousHousing=sakani;sakani=()=>previousHousing()+`<section class="panel"><button class="btn" data-core-open="comparison">مقارنة التكاليف المعتمدة ومدة الإقامة</button></section>`;const renderBeforeCore=render;render=function(){renderBeforeCore();syncBookability();document.querySelectorAll('a[href="workflows.html"]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();go('catalog');}));};
  window.addEventListener('storage',e=>{if(e.key==='masarat-domain-v1')render();});render();
 })();

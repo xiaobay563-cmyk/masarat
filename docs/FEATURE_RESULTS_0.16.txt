@@ -1,0 +1,27 @@
+✔ Arabic search normalizes spelling, tokens, category and region coverage (9.833927ms)
+✔ search excludes expired, suspended, disabled and restricted providers (6.016681ms)
+✔ availability search respects capacity, adjacent times, holds and buffer (8.620071ms)
+✔ coverage editing requires review and normalized areas cannot be duplicated (4.691561ms)
+✔ unserved area offers private waiting request, notifications deduplicate and cancellation stops refresh (5.383405ms)
+✔ booking preview is non-mutating; exact fingerprint commits consent and stale price rolls back (3.897152ms)
+✔ legacy or direct booking cannot pay without current price consent and dates invalidate consent (3.027239ms)
+✔ subscription confirms every occurrence with frozen totals and refuses a one-occurrence fingerprint (5.344827ms)
+✔ package and held-seat confirmations use the same review gate (7.176531ms)
+✔ housing compares identical periods separating recurring, initial and refundable costs; booking matches (2.848199ms)
+✔ commute estimate records source and validity, never presents stale estimate as live travel (2.065167ms)
+✔ housing prices are frozen during active bookings and owner-only (2.466903ms)
+✔ CSV parser handles BOM quoted references, commas, escaped quotes and rejects ambiguous amounts/dates (0.766567ms)
+✔ daily statement import is private, deduplicated and never moves funds (3.019027ms)
+✔ clean period can close only after day end, then requires documented reopening before import (4.463236ms)
+✔ financial differences stay open despite notes; corrected import and recheck resolve them (3.029202ms)
+✔ stale reconciliation cannot close; orphan receipts/refunds and wrong dates are surfaced (2.634727ms)
+✔ daily check follows Oman midnight, reports missing statement and avoids duplicate notifications (1.249666ms)
+✔ legacy invoice disclosure migrates without repricing and still requires explicit consent (2.139819ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 190.418382

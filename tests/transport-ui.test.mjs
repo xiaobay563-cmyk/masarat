@@ -21,7 +21,7 @@ test('route approval, geographic search, seat hold and confirmation work through
  f=w.document.querySelector('form[data-command="seat.hold"]');assert.ok(f);f.elements.pickup.value='نقطة الاختبار';f.elements.destination.value='وجهة الاختبار';await submit(f);
  assert.equal(state().seatHolds.length,1);assert.equal(state().orders.length,0);
  assert.ok(w.document.querySelector('[data-hold-expires]'));
- w.document.querySelector('button[data-command="seat.confirm"]').click();await new Promise(r=>setTimeout(r,20));
+ w.document.querySelector('button[data-command="seat.confirm"]').click();assert.ok(w.document.querySelector('[data-booking-accept]'));w.document.querySelector('[data-booking-accept]').click();await new Promise(r=>setTimeout(r,20));
  assert.equal(state().seatHolds[0].status,'confirmed');assert.equal(state().orders.length,1);
  assert.equal(state().orders[0].status,'requested');
  w.dispatchEvent(new w.Event('pagehide'));w.close();
