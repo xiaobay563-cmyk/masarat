@@ -1,11 +1,11 @@
 {
-  "version": "0.16.0-local",
+  "version": "0.17.0-local",
   "date": "2026-11-02",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 12,
-    "local": 24,
+    "partial": 10,
+    "local": 26,
     "deferred": 1,
     "unverified": 3
   },
@@ -165,16 +165,21 @@
     {
       "id": "D-F03",
       "title": "تشغيل السائق",
-      "status": "partial",
-      "implemented": "توفر وقبول وإسناد ومنع التعارض وحالات رحلة وغياب وحوادث",
-      "remaining": "الملاحة والتتبع بالخلفية ومنع الكتابة أثناء القيادة على الهاتف",
+      "status": "local",
+      "implemented": "توفر وقبول وإسناد ومنع التعارض؛ وضع قيادة يقفل أوامر الكتابة ويعرض بلاغات ثابتة؛ قفل عند ورود سرعة حركة؛ رابط ملاحة خارجي وتتبّع أمامي اختياري يتوقف عند إخفاء الصفحة أو تغيير الحساب",
+      "remaining": "ملاحة مدمجة وتتبّع خلفي واختبارات GPS وأذونات أندرويد وآيفون ميدانيًا؛ لا يمكن استنتاج حركة السيارة دون عينة أو إعلان السائق",
       "evidence": [
         "dist/core/operations.mjs",
-        "dist/core/domain.mjs"
+        "dist/core/domain.mjs",
+        "dist/core/driver-safety.mjs",
+        "dist/driver-panel.mjs",
+        "dist/driver-tracking.mjs"
       ],
       "tests": [
         "tests/operations.test.mjs",
-        "tests/release05.test.mjs"
+        "tests/release05.test.mjs",
+        "tests/release17.test.mjs",
+        "tests/release17-ui.test.mjs"
       ]
     },
     {
@@ -223,16 +228,21 @@
     {
       "id": "D-F07",
       "title": "التأخير والتعطل",
-      "status": "partial",
-      "implemented": "إخفاء موقع قديم والتنبيه لانقطاع التتبع وبلاغ حادث واستبدال",
-      "remaining": "تنبيه التأخير الآلي وإعادة حساب الوصول والبديل بناء على الطرق",
+      "status": "local",
+      "implemented": "فحص محلي دوري لتأخر الانطلاق والوصول والتتبع القديم؛ تقدير وصول يحدّثه السائق بأزرار ثابتة؛ منع إسناد متعارض بعد التأخير؛ طلب بديل وبلاغ عاجل وحسم مسبب وإشعار داخلي؛ لا وصول أو تسليم تلقائي من موقع قديم",
+      "remaining": "إعادة حساب الوصول من شبكة الطرق والمرور الحي؛ تنبيهات خارجية وجدولة عند إغلاق التطبيق؛ التقدير الحالي يدوي ومعلن كذلك",
       "evidence": [
         "dist/core/domain.mjs",
-        "dist/core/operations.mjs"
+        "dist/core/operations.mjs",
+        "dist/core/driver-safety.mjs",
+        "dist/driver-panel.mjs",
+        "dist/driver-tracking.mjs"
       ],
       "tests": [
         "tests/release05.test.mjs",
-        "tests/operations.test.mjs"
+        "tests/operations.test.mjs",
+        "tests/release17.test.mjs",
+        "tests/release17-ui.test.mjs"
       ]
     },
     {
@@ -615,13 +625,17 @@
       "id": "N06",
       "title": "التعافي",
       "status": "partial",
-      "implemented": "نسخ SQLite والتحقق والاستعادة إلى وجهة جديدة باختبار",
-      "remaining": "جدولة تشغيلية وإثبات RPO 15 دقيقة وRTO ساعتين بتمرين استعادة",
+      "implemented": "نسخ SQLite مشفرة ومصادق عليها مع جدولة محلية واحتفاظ واستعادة إلى وجهة جديدة؛ تمرين استعادة يطابق الحالة وسجل التدقيق",
+      "remaining": "نسخ متسق للهوية والملفات والبنية؛ نشر عامل النسخ ومراقبته وإثبات RPO 15 دقيقة وRTO ساعتين للنظام كاملًا",
       "evidence": [
-        "server/recovery.mjs"
+        "server/recovery.mjs",
+        "server/recovery-scheduler.mjs",
+        "tools/recovery-worker.mjs",
+        "docs/RECOVERY_DRILL_0.17.json"
       ],
       "tests": [
-        "tests/integration-boundary.test.mjs"
+        "tests/integration-boundary.test.mjs",
+        "tests/recovery-scheduler.test.mjs"
       ]
     },
     {

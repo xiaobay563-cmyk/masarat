@@ -1,0 +1,1 @@
+PASS: driving disables typing, fixed replacement alert, safe-stop unlock, operator resolution and reload persistence; no JavaScript errors or horizontal overflow at 390px. Device background GPS not tested.

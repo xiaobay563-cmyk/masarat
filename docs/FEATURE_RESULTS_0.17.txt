@@ -1,0 +1,18 @@
+✔ encrypted backup restores exact domain state and refuses overwrite or wrong key (35.233225ms)
+✔ authenticated metadata prevents revision tampering and retains previous healthy snapshots (24.419916ms)
+✔ scheduler reports failure without discarding last successful recovery point and detects RPO age (13.840338ms)
+✔ scheduled worker takes immediate and recurring backups and stops cleanly (1179.517594ms)
+✔ driving mode blocks free text and passenger codes until explicit safe stop (36.131675ms)
+✔ fresh measured speed enables safety lock; zero speed does not silently unlock it (5.930937ms)
+✔ fixed quick alerts work while driving, deduplicate and request replacement without moving riders (7.468367ms)
+✔ delay estimate is explicitly manual and updates customer without implying arrival (7.003858ms)
+✔ automatic overdue and stale tracking alerts are visible, private and repeat-safe (9.682357ms)
+✔ extended journey estimate prevents a conflicting future driver assignment (6.373013ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1408.280332

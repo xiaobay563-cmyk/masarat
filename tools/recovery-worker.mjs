@@ -1,0 +1,4 @@
+// Explicit operator entry point; not automatically attached to the application server.
+import {existsSync} from 'node:fs';import {resolve} from 'node:path';import {DomainStore} from '../server/domain-store.mjs';import {RecoveryScheduler} from '../server/recovery-scheduler.mjs';
+const [database,directory]=process.argv.slice(2);if(!database||!directory||!existsSync(database)||!process.env.MASARAT_BACKUP_KEY){console.error('Usage: MASARAT_BACKUP_KEY=<32-byte base64 key> node tools/recovery-worker.mjs existing-domain.db backup-directory');process.exit(1);}
+const key=Buffer.from(process.env.MASARAT_BACKUP_KEY,'base64');if(key.length!==32)throw Error('backup-key-required');const store=new DomainStore(resolve(database));const scheduler=new RecoveryScheduler({store,directory,key,onStatus:s=>console.log(JSON.stringify(s))});scheduler.start();const shutdown=()=>{scheduler.stop();store.close();process.exit(0);};process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

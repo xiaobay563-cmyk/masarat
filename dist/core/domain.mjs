@@ -1,3 +1,4 @@
+import {enforceDriverSafety,tripBusy} from './driver-safety.mjs';
 import {discover} from './discovery.mjs';
 import {contentBlocked} from './content-policy.mjs';
 import {checkoutFingerprint} from './checkout.mjs';
@@ -42,6 +43,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  const previous=s.idempotency.find(i=>i.actorId===a.id&&i.key===key);
  if(previous){check(previous.fingerprint===fingerprint,'idempotency-conflict');return {state:s,result:previous.result,replayed:true};}
  // Pending external-style results cannot be retried, cancelled or repriced until verified.
+ enforceDriverSafety(s,a,command.type,check);
  const blockedPaymentCommands=['order.cancel','order.reschedule','quote.propose','quote.decide','coupon.apply','substitution.propose','substitution.decide','absence.report'];
  if(blockedPaymentCommands.includes(command.type))check(!s.payments.some(x=>x.orderId===(p.orderId||p.id)&&x.status==='pending_verification'),'payment-verification-required');
  const id=suffix=>`${s.revision+1}-${suffix}`;
@@ -316,7 +318,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    if(['accepted','in_progress'].includes(next)&&o.consent)check(consentValid(s,o,now),'guardian-consent-required');
    if(next==='accepted'&&o.acceptBy)check(now<o.acceptBy,'acceptance-expired');
    if(['accepted','in_progress'].includes(next)&&o.serviceCode==='A02')check(s.documents.some(d=>d.id===o.details?.documentId&&d.ownerId===o.customerId&&d.purpose==='printing'&&d.status==='approved_demo'),'document-not-cleared');
-   if(next==='in_progress'){check(!o.substitution||o.substitution.status!=='pending'||o.substitution.expires<=now,'substitution-pending');check(!o.quote||o.quote.status!=='pending'||o.quote.expires<=now,'quote-pending');check(o.start<=now&&now<o.end,'outside-order-period');check(o.priceBaisa===0||s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'payment-required');if(o.kind==='darb'){check(o.driverId&&o.resourceId,'assignment-required');providerReady(o.driverId);const r=get(s,'resources',o.resourceId);check(r.status==='available'&&r.expires>now,'resource-unavailable');}}
+   if(next==='in_progress'){check(!o.substitution||o.substitution.status!=='pending'||o.substitution.expires<=now,'substitution-pending');check(!o.quote||o.quote.status!=='pending'||o.quote.expires<=now,'quote-pending');check(o.start<=now&&now<o.end,'outside-order-period');check(o.priceBaisa===0||s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'payment-required');if(o.kind==='darb'){check(o.driverId&&o.resourceId,'assignment-required');providerReady(o.driverId);check(!s.orders.some(x=>x.id!==o.id&&x.driverId===o.driverId&&x.status==='in_progress'),'driver-already-driving');const r=get(s,'resources',o.resourceId);check(r.status==='available'&&r.expires>now,'resource-unavailable');}}
    if(next==='in_progress'&&o.kind==='sakani'&&o.purpose!=='visit'){const c=s.contracts.find(c=>c.orderId===o.id&&['proposed','accepted'].includes(c.status));if(c){check(c.status==='accepted','contract-acceptance-required');check(c.depositBaisa===0||c.deposit?.status==='held','deposit-required');}check(o.resourceId,'assignment-required');check(inventoryConfirmed(o,'arrival'),'inventory-confirmation-required');}
    if(next==='completed'&&o.kind==='sakani'&&o.purpose!=='visit')check(inventoryConfirmed(o,'departure'),'inventory-confirmation-required');
    if(next==='in_progress'&&o.requiresDelivery)check(o.deliveryPlan?.status==='accepted','delivery-plan-required');
@@ -337,7 +339,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  case 'trip.assign':{
    const o=get(s,'orders',p.id);owner(a,o.providerId);check(o.kind==='darb'&&o.status==='accepted','invalid-transition');
    const r=get(s,'resources',p.resourceId);check(!s.blocks.some(b=>unitsConflict(s.resources,b.resourceId,r.id)&&b.status==='active'&&b.start<o.end&&o.start<b.end),'resource-blocked');check(r.ownerId===a.id&&r.type==='vehicle'&&r.status==='available'&&r.expires>o.end&&r.capacity>=o.quantity,'resource-unavailable');
-   const driver=get(s,'users',p.driverId);check(!busyDelivery(s,driver.id,o.start,o.end),'assignment-conflict');check(driver.role==='driver','driver-required');check(!driver.disabled&&driver.available!==false,'driver-unavailable');providerReady(driver.id);
+   const driver=get(s,'users',p.driverId);check(!busyDelivery(s,driver.id,o.start,o.end)&&!tripBusy(s,driver.id,o.start,o.end,now,o.id),'assignment-conflict');check(driver.role==='driver','driver-required');check(!driver.disabled&&driver.available!==false,'driver-unavailable');providerReady(driver.id);
    check(!s.orders.some(x=>x.id!==o.id&&active(x)&&overlaps(x,o)&&(x.resourceId===r.id||x.driverId===driver.id)),'assignment-conflict');
    if(o.driverId&&o.driverId!==driver.id){check(typeof p.reason==='string'&&p.reason.trim().length>0,'replacement-reason-required');o.assignments??=[];o.assignments.push({driverId:o.driverId,resourceId:o.resourceId,at:now,reason:text(p.reason,500)});}o.resourceId=r.id;o.driverId=driver.id;emit(driver.id,'trip-assigned',o.id);emit(o.customerId,'trip-assigned',o.id);result={id:o.id};break;
  }
@@ -362,7 +364,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    const o=get(s,'orders',p.id);check(o.driverId===a.id&&o.status==='in_progress','driver-required');
    check(Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lng)&&Math.abs(p.lng)<=180,'invalid-coordinates');
    const sampled=date(p.sampled);check(sampled<=now&&Date.parse(now)-Date.parse(sampled)<=60000,'stale-location');check(!o.location||sampled>o.location.sampled,'out-of-order-location');
-   o.location={lat:p.lat,lng:p.lng,sampled};result={id:o.id};break;
+   if(p.speedMps!==undefined)check(Number.isFinite(p.speedMps)&&p.speedMps>=0&&p.speedMps<=100,'invalid-speed');if(p.speedMps>1)o.driverSafety={driverId:a.id,state:'driving',at:now,source:'location-speed'};o.location={lat:p.lat,lng:p.lng,sampled,...(p.speedMps!==undefined?{speedMps:p.speedMps}:{})};result={id:o.id};break;
  }
  case 'payment.simulate':{
    check(p.testMode===true&&s.mode==='demo','simulation-only');const o=get(s,'orders',p.id);owner(a,o.customerId);if(o.consent)check(consentValid(s,o,now),'guardian-consent-required');check(!['pending','disputed'].includes(o.absence?.status),'absence-review-required');check(o.status==='accepted','invalid-transition');

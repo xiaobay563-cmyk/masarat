@@ -1,0 +1,13 @@
+{
+  "testedAt": "2026-11-02T12:39:55.577Z",
+  "scope": "synthetic local domain SQLite only; identity databases, files, infrastructure and production recovery are not covered",
+  "encrypted": true,
+  "authenticatedMetadata": true,
+  "restoredExactSnapshot": true,
+  "restoredRevision": 16,
+  "laterRevisionNotInSnapshot": 17,
+  "elapsedSnapshotAgeMs": 16,
+  "measuredRestoreMs": 1.847,
+  "domainAuditValid": true,
+  "productionRpoRtoProven": false
+}

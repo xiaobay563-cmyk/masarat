@@ -9,3 +9,5 @@
 .booking-review{max-width:680px;width:calc(100% - 32px);max-height:85vh;overflow:auto;border:1px solid #cbd8c8;border-radius:18px;padding:20px;color:#193f35;background:#fff;box-sizing:border-box}.booking-review::backdrop{background:#153b3280}.booking-review article{border-bottom:1px solid #dce5da;padding-block:12px}.booking-review .actions{position:static;background:#fff;padding:12px 0}.booking-review [data-booking-cancel]{background:#e8eddf;color:#214c3d}
 
 .comparison-costs{margin:16px 0}.comparison-costs>div{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #dce5da;padding:10px 0}.comparison-costs dt{flex:1}.comparison-costs dd{margin:0;white-space:nowrap;font-weight:600}.comparison-costs>div:nth-child(6){color:#1b4c3e;font-size:1.1em}
+
+.navigation-link{display:block;margin:12px 0;padding:12px;border:1px solid #b6c5a7;border-radius:10px;color:#214c3d;text-align:center}
