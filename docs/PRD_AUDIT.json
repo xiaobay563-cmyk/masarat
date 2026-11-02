@@ -499,15 +499,18 @@
       "id": "PAY02",
       "title": "مطابقة المبلغ والعملة",
       "status": "partial",
-      "implemented": "رفض اختلاف مبلغ وعملة الطلب عند حسم الدفع المحلي؛ أداة تحقق توقيع عامة",
-      "remaining": "محول موثوق لأحداث مزود الدفع ومطابقة المرجع من الخادم؛ الإدخال اليدوي ليس إثبات دفع",
+      "implemented": "مطابقة مبلغ وعملة محلية؛ صندوق أحداث خادمي غير مربوط يتحقق من توقيع العقد التجريبي والمرجع والمبلغ والعملة والتاجر، ويمنع تكرار الحدث وإعادة استعمال العملية وتعارض النتيجة؛ حفظ ذري للمستلم دون تحصيل",
+      "remaining": "محول توقيع مزود الدفع المختار؛ تسجيل نية الدفع من طلب خادمي موثوق؛ تطبيق النتيجة ذريًا على الطلب ودفتر الحسابات؛ استقبال الحدث وحده لا يثبت التحصيل",
       "evidence": [
         "dist/core/payment-verification.mjs",
-        "server/integration-boundary.mjs"
+        "server/integration-boundary.mjs",
+        "server/payment-inbox.mjs",
+        "docs/PAYMENT_CALLBACK_CONTRACT.md"
       ],
       "tests": [
         "tests/payment-verification.test.mjs",
-        "tests/integration-boundary.test.mjs"
+        "tests/integration-boundary.test.mjs",
+        "tests/payment-inbox.test.mjs"
       ]
     },
     {

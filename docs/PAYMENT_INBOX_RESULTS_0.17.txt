@@ -1,0 +1,14 @@
+✔ signed receipt matches immutable intent and never claims settlement (7.284364ms)
+✔ rejects unsigned, stale, future and malformed callbacks without persisting (1.250656ms)
+✔ rejects amount, currency, reference, order and merchant mismatch (2.643818ms)
+✔ ten retries persist one receipt; event collision and outcome reversal rejected (3.60752ms)
+✔ transaction cannot be reused for another booking and rollback preserves first receipt (3.320632ms)
+✔ receipt and replay guard survive reopening; failed attempts need a new reference (11.436769ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 187.449982
