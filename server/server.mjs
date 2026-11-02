@@ -1,3 +1,4 @@
+import {validateDeployment} from '../deploy/preflight.mjs';
 import http from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,scryptSync,timingSafeEqual,createHash,createHmac} from 'node:crypto';
@@ -5,6 +6,7 @@ import {readFileSync,existsSync,mkdirSync} from 'node:fs';
 import {resolve,extname,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),port=Number(process.env.PORT||8080),origin=process.env.APP_ORIGIN||`http://localhost:${port}`;
+if(process.env.DEPLOYMENT_MODE==='staging'){const errors=validateDeployment(process.env);if(errors.length)throw Error(errors.join('; '));}
 const database=process.env.DB_PATH||resolve(root,'server/runtime/masarat.sqlite');mkdirSync(dirname(database),{recursive:true});
 const db=new DatabaseSync(database);db.exec(`PRAGMA journal_mode=WAL;PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,role TEXT NOT NULL,created TEXT NOT NULL);
@@ -24,6 +26,7 @@ function send(res,status,data){res.writeHead(status,{'Content-Type':'application
 async function raw(req){let parts=[],size=0;for await(const c of req){size+=c.length;if(size>65536)throw Error('body-too-large');parts.push(c)}return Buffer.concat(parts)}
 function user(req){const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('masarat_session='))?.slice(16);if(!token)return null;return db.prepare('SELECT users.id,name,email,role,created FROM sessions JOIN users ON users.id=sessions.user_id WHERE token=? AND expires>?').get(hash(token),Date.now())}
 const server=http.createServer(async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');try{const url=new URL(req.url,origin),p=url.pathname;
+if(p==='/healthz'&&req.method==='GET'){db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:process.env.DEPLOYMENT_MODE||'development',businessSync:false});}
 if(p==='/api/whatsapp/webhook'){
  if(req.method==='GET'){if(process.env.WHATSAPP_VERIFY_TOKEN&&url.searchParams.get('hub.verify_token')===process.env.WHATSAPP_VERIFY_TOKEN&&url.searchParams.get('hub.mode')==='subscribe'){res.end(url.searchParams.get('hub.challenge')||'');return}return send(res,403,{error:'verification-failed'})}
  if(req.method!=='POST')return send(res,405,{error:'method'});
@@ -38,7 +41,7 @@ if(p.startsWith('/api/')){
  if(['/api/login','/api/register'].includes(p)&&req.method==='POST'){
  const key=req.socket.remoteAddress,entry=limits.get(key)||{n:0,until:Date.now()+600000};if(entry.until<Date.now()){entry.n=0;entry.until=Date.now()+600000}limits.set(key,entry);if(++entry.n>15)return send(res,429,{error:'try-later'});
  const b=JSON.parse((await raw(req)).toString());if(typeof b.email!=='string'||!/^\S+@\S+\.\S+$/.test(b.email)||typeof b.password!=='string'||b.password.length>256)return send(res,400,{error:'invalid-input'});b.email=b.email.toLowerCase().trim();
- if(p==='/api/register'){if(b.password.length<12||typeof b.name!=='string'||b.name.length<2||b.name.length>80||!['student','teacher','parent','driver','owner','landlord','provider'].includes(b.role))return send(res,400,{error:'invalid-input'});try{db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').run(randomBytes(12).toString('hex'),b.name,b.email,password(b.password),b.role,now())}catch{return send(res,409,{error:'account-unavailable'})}}
+ if(p==='/api/register'){if(process.env.ENABLE_REGISTRATION!=='true')return send(res,503,{error:'registration-disabled'});if(b.password.length<12||typeof b.name!=='string'||b.name.length<2||b.name.length>80||!['student','teacher','parent','driver','owner','landlord','provider'].includes(b.role))return send(res,400,{error:'invalid-input'});try{db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').run(randomBytes(12).toString('hex'),b.name,b.email,password(b.password),b.role,now())}catch{return send(res,409,{error:'account-unavailable'})}}
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(b.email);if(!u||!verify(b.password,u.password))return send(res,401,{error:'invalid-credentials'});const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token),u.id,Date.now()+8*3600000);res.setHeader('Set-Cookie',`masarat_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${origin.startsWith('https:')?'; Secure':''}`);event(u.id,'login');return send(res,200,{user:{id:u.id,name:u.name,role:u.role}});
  }
  const u=user(req);if(!u)return send(res,401,{error:'login-required'});
@@ -58,4 +61,5 @@ if(p.startsWith('/api/')){
 if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'method'});
 const file=resolve(root,'dist','.'+(p==='/'?'/index.html':decodeURIComponent(p)));if(!file.startsWith(resolve(root,'dist')+'/')||!existsSync(file))return send(res,404,{error:'not-found'});const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.csv':'text/csv','.jpg':'image/jpeg','.ttf':'font/ttf','.png':'image/png'};res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.end(req.method==='HEAD'?undefined:readFileSync(file));
 }catch(e){send(res,e.message==='body-too-large'?413:400,{error:'request-failed'})}});
-server.listen(port,()=>console.log('Masarat listening on '+origin));
+server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Masarat listening on '+origin));
+let closing=false;function shutdown(){if(closing)return;closing=true;const timer=setTimeout(()=>process.exit(1),10000);timer.unref();server.close(()=>{db.close();clearTimeout(timer);process.exit(0);});}process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);

@@ -1,0 +1,11 @@
+✔ deployment rejects placeholder origins and short credentials (2.00648ms)
+✔ account-server backup authenticates metadata and restores to a new file only (24.758654ms)
+✔ HTTP health, closed registration, restart persistence and graceful shutdown (433.919895ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 551.829357

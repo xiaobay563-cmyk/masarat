@@ -6,3 +6,12 @@ android-evidence/
 dist/vendor/
 mobile/android/app/src/main/assets/public/
 mobile/ios/App/App/public/
+
+# Deployment secrets and runtime snapshots
+deploy/.env
+*.backup.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+deploy/backup.key
+deploy/backup-export/

@@ -1,0 +1,42 @@
+name: Server deployment checks
+on:
+  push:
+    paths: ['server/**', 'deploy/**', 'dist/server-console*', 'tests/deployment.test.mjs', '.dockerignore', '.github/workflows/server-deployment.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build runtime image
+        run: docker build -f deploy/Dockerfile -t masarat-server:test .
+      - name: Validate Caddy configuration
+        run: |
+          hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext 'ci-only-review-password')
+          docker run --rm -e APP_DOMAIN=stage.masarat.test -e ACME_EMAIL=ci@masarat.test -e STAGING_USER=reviewer -e STAGING_PASSWORD_HASH="$hash" -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: Start with persistent data and read-only filesystem
+        run: |
+          docker run -d --name masarat-server-test --read-only --tmpfs /tmp -v masarat-ci-data:/data -e HOST=0.0.0.0 -e PORT=8080 -e APP_ORIGIN=https://stage.masarat.test -e DEPLOYMENT_MODE=staging -e DB_PATH=/data/masarat.sqlite -e ADMIN_EMAIL=ci@masarat.test -e ADMIN_PASSWORD=ci-only-password-not-a-live-secret -e ENABLE_REGISTRATION=false masarat-server:test
+          for attempt in $(seq 1 30); do
+            if docker exec masarat-server-test node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"; then exit 0; fi
+            sleep 1
+          done
+          docker logs masarat-server-test
+          exit 1
+      - name: Restart and check persistent admin
+        run: |
+          docker restart masarat-server-test
+          for attempt in $(seq 1 30); do
+            if docker exec masarat-server-test node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"; then break; fi
+            sleep 1
+          done
+          docker exec masarat-server-test node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('/data/masarat.sqlite',{readOnly:true});if(db.prepare('SELECT COUNT(*) n FROM users').get().n!==1)process.exit(1);db.close()"
+      - name: Cleanup
+        if: always()
+        run: |
+          docker logs masarat-server-test || true
+          docker rm -f masarat-server-test || true
+          docker volume rm masarat-ci-data || true

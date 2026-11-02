@@ -1,0 +1,9 @@
+[Unit]
+Description=Masarat encrypted account-server snapshot
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/masarat
+ExecStart=/bin/bash /opt/masarat/deploy/backup.sh
+UMask=0077

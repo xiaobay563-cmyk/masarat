@@ -1,0 +1,12 @@
+node_modules
+.git
+mobile
+qa
+tests
+docs
+**/runtime
+**/*.sqlite*
+**/.env
+**/*.backup.json
+**/backup.key
+**/backup-export
