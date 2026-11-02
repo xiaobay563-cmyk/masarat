@@ -1,0 +1,15 @@
+✔ profile approval separates private bank evidence and requires independent checklist (26.984355ms)
+✔ invalid hours, foreign documents, unlisted categories and bank number rejected atomically (7.068577ms)
+✔ Oman hours gate search, direct booking and reschedule without changing original order (19.866647ms)
+✔ area outside approved coverage cannot publish (7.878969ms)
+✔ expired or deleted evidence blocks new commands and public discovery without requiring timer (5.735051ms)
+✔ profile revision suspends offers and notifies outstanding orders until reviewed again (5.266867ms)
+✔ upgrade keeps only unchanged bundled demo fixtures exempt; customer-created offers remain blocked (6.602005ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 241.483992

@@ -1,7 +1,9 @@
+import {providerApproved,providerCovers,providerScope} from './provider-approval.mjs';
+import {housingReady} from './housing-approval.mjs';
 import {publicationReady} from './publication.mjs';
 import {contentBlocked} from './content-policy.mjs';
 export const normalizeSearch=value=>String(value||'').normalize('NFKC').replace(/[أإآٱ]/g,'ا').replace(/[ى]/g,'ي').replace(/ة/g,'ه').replace(/[\u064B-\u065F\u0670ـ]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/\s+/g,' ');
-export function publicListing(s,l,now){return l.status==='active'&&publicationReady(l)&&!contentBlocked(s,'listing',l.id)&&l.windows.some(w=>w.end>now)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&p.documents.length&&p.documents.every(d=>d.expires>now))&&s.users.some(u=>u.id===l.providerId&&!u.disabled);}
+export function publicListing(s,l,now){return providerScope(s,l)&&housingReady(s,l,now)&&l.status==='active'&&publicationReady(l)&&!contentBlocked(s,'listing',l.id)&&l.windows.some(w=>w.end>now)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&providerApproved(s,p,now)&&p.documents.length&&p.documents.every(d=>d.expires>now))&&s.users.some(u=>u.id===l.providerId&&!u.disabled);}
 export function discover(s,q={},now=new Date().toISOString()){
  if(q.kind&&!['aoun','darb','sakani'].includes(q.kind))throw Error('invalid-service');
  const quantity=Number(q.quantity||1),min=Number(q.minPriceBaisa||0),max=q.maxPriceBaisa==null||q.maxPriceBaisa===''?100000000:Number(q.maxPriceBaisa);
@@ -12,7 +14,7 @@ export function discover(s,q={},now=new Date().toISOString()){
  const areas=l.coverage?.areas||[l.area];if(area&&!areas.some(a=>normalizeSearch(a)===area))return false;
  const hay=normalizeSearch([l.title,l.description,...areas].join(' '));if(tokens.some(t=>!hay.includes(t)))return false;
  if(l.stock!=null&&s.orders.filter(o=>o.listingId===l.id&&!['cancelled','rejected'].includes(o.status)).reduce((n,o)=>n+o.quantity,0)+quantity>l.stock)return false;
- if(start){const bufferedEnd=new Date(Date.parse(end)+(l.bufferMinutes||0)*60000).toISOString();if(!l.windows.some(w=>w.start<=start&&w.end>=bufferedEnd))return false;
+ if(start){if(!providerCovers(s,l,start,end))return false;const bufferedEnd=new Date(Date.parse(end)+(l.bufferMinutes||0)*60000).toISOString();if(!l.windows.some(w=>w.start<=start&&w.end>=bufferedEnd))return false;
  const rows=[...s.orders.filter(o=>o.listingId===l.id&&!['cancelled','rejected'].includes(o.status)&&!(o.status==='requested'&&o.acceptBy&&o.acceptBy<=now)).map(o=>({...o,end:new Date(Date.parse(o.end)+(o.terms?.bufferMinutes||0)*60000).toISOString()})),...(s.seatHolds||[]).filter(h=>h.listingId===l.id&&h.status==='held'&&h.expires>now)];
  const events=[[start,quantity],[bufferedEnd,-quantity]];for(const o of rows)if(o.start<bufferedEnd&&start<o.end)events.push([o.start<start?start:o.start,o.quantity],[o.end>bufferedEnd?bufferedEnd:o.end,-o.quantity]);events.sort((a,b)=>a[0].localeCompare(b[0])||a[1]-b[1]);let used=0;for(const [,n]of events){used+=n;if(used>l.capacity)return false;}}
  return true;}).sort((a,b)=>q.sort==='price-desc'?b.priceBaisa-a.priceBaisa:q.sort==='price-asc'?a.priceBaisa-b.priceBaisa:a.title.localeCompare(b.title,'ar'));

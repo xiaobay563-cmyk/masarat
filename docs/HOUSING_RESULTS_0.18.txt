@@ -1,0 +1,15 @@
+✔ housing publication requires independent complete evidence review; public sees photos not title evidence (22.596443ms)
+✔ rejects other owner evidence, missing amenities, missing consent and title document as photo atomically (7.804056ms)
+✔ expiry removes public discoverability and blocks booking even without sweep (9.219964ms)
+✔ listing version change invalidates old approval and field inspection (11.783693ms)
+✔ deleting approved evidence withdraws public eligibility and photo access (11.488205ms)
+✔ revocation pauses listing, notifies existing customer and blocks acceptance; cancellation remains possible (28.590551ms)
+✔ rejection retains explanation; resubmission replaces pending dossier and stale review is rejected (16.810114ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 358.943319

@@ -1,0 +1,1 @@
+PASS: housing submit and independent approval persist after reload; housing and provider review screens fit 390px; no JavaScript errors. Real-file scanning and device accessibility not tested.

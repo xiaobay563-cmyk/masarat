@@ -7,6 +7,7 @@ export function judgesDemo(clock=new Date().toISOString()){
  for(const spec of serviceCatalog){const who=({aoun:'provider',darb:'owner',sakani:'landlord'})[spec.kind];run('admin','service.authorize',{code:spec.code,providerId:who,enabled:true,reason:'بيانات عرض للمحكمين فقط؛ ليست أهلية تشغيل تجاري'});const id=run(who,'listing.save',{serviceCode:spec.code,publication:{serviceCode:spec.code,fields:Object.fromEntries(publicationFields(spec.code).map(([k,label])=>[k,'بيانات اختبار: '+label]))},stock:50,kind:spec.kind,title:spec.title,description:'عرض تجريبي للمحكمين — '+spec.description,area:'مسقط',priceBaisa:spec.kind==='sakani'?95000:spec.kind==='darb'?2500:1000,capacity:20,windows:[{start:base,end:expiry}],cancellationHours:24,cancellationFeeBaisa:0});
  if(spec.code==='A02')run(who,'pricing.configure',{id,type:'printing',baseBaisa:100,monoPageBaisa:20,colorPageBaisa:100,a3SurchargeBaisa:20,bindingBaisa:500});
  if(['S01','S02','S03','S04'].includes(spec.code))run(who,'pricing.configure',{id,type:'housing',billingDays:30,minDays:1,depositBaisa:50000,unitType:spec.code==='S02'?'bed':spec.code==='S03'?'studio':'room',utilities:'الكهرباء والماء والإنترنت مشمولة في بيانات العرض'});
+ if(spec.kind==='sakani')s.listings.find(l=>l.id===id).sampleOnly=true;
  run('admin','listing.review',{id,decision:'active',reason:'محاكاة مهيأة للعرض'});
  }
  const book=(kind,who='student',extra={})=>run(who,'order.create',{listingId:s.listings.find(l=>l.kind===kind&&!l.serviceCode&&!l.catalogKey).id,start,end,quantity:1,...extra});

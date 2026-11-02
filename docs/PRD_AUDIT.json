@@ -1,11 +1,11 @@
 {
-  "version": "0.17.0-local",
-  "date": "2026-11-02",
+  "version": "0.18.0-local",
+  "date": "2026-11-03",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 10,
-    "local": 26,
+    "partial": 8,
+    "local": 28,
     "deferred": 1,
     "unverified": 3
   },
@@ -119,15 +119,20 @@
     {
       "id": "C07",
       "title": "اعتماد المزود",
-      "status": "partial",
-      "implemented": "وثائق وانتهاء صلاحية ومراجعة فئات وتعليق العروض وإشعار الطلبات المتأثرة",
-      "remaining": "التحقق المصرفي والتراخيص الفعلية والتغطية وساعات التشغيل المتخصصة",
+      "status": "local",
+      "implemented": "ملف تشغيل خاص بالترخيص وإثبات الحساب وآخر أربعة أرقام، ومراجعة مستقلة بقائمة تحقق؛ مناطق وتخصصات وساعات عُمان تمنع النشر والحجز والتعديل وإسناد النقل خارج النطاق؛ تعليق العروض عند إعادة المراجعة وحجب المنتهي أو المحذوف",
+      "remaining": "التحقق الفعلي من البنك والجهات المرخصة والهوية؛ توثيق مناطق التشغيل رسميًا ومزامنة الاعتماد بين الأجهزة. المستندات مقبولة للمحاكاة فقط وليست مفحوصة آليًا",
       "evidence": [
         "dist/core/domain.mjs",
-        "dist/core/operations.mjs"
+        "dist/core/operations.mjs",
+        "dist/core/provider-approval.mjs",
+        "dist/provider-approval-panel.mjs",
+        "dist/core/discovery.mjs"
       ],
       "tests": [
-        "tests/operations.test.mjs"
+        "tests/operations.test.mjs",
+        "tests/provider-approval.test.mjs",
+        "tests/release18-ui.test.mjs"
       ]
     },
     {
@@ -248,17 +253,22 @@
     {
       "id": "S-F01",
       "title": "اعتماد إعلان السكن",
-      "status": "partial",
-      "implemented": "مراجعة الإعلان ومعاينة موثقة باسم وجهة وتاريخ وصلاحية؛ إبطال الشارة بتغير الإعلان وإخفاء التوفر المنتهي",
-      "remaining": "إثبات حق التأجير ومرفقات صور ومرافق كاملة والتحقق الميداني الحقيقي",
+      "status": "local",
+      "implemented": "ملف حق التأجير الخاص وصفة المؤجر وصلاحية الإثبات؛ صور منفصلة بموافقة صريحة للنشر؛ مرافق ورسوم موضحة؛ مراجعة مستقلة مرتبطة بنسخة الإعلان؛ منع النشر والحجز والقبول عند غياب الاعتماد وسحبه أو انتهاء الإثبات؛ عرض الصور والمرافق دون مستندات الملكية",
+      "remaining": "التحقق الرسمي من الملكية والتفويض والمعاينة الميدانية الحقيقية وفحص الملفات وربط التخزين. النماذج المرفقة بالتطبيق موسومة كمحاكاة ومستثناة من ملف الاعتماد الحقيقي؛ العروض الجديدة لا تستثنى",
       "evidence": [
         "dist/core/service-governance.mjs",
         "dist/core/domain.mjs",
-        "dist/governance-panel.mjs"
+        "dist/governance-panel.mjs",
+        "dist/core/housing-approval.mjs",
+        "dist/housing-approval-panel.mjs",
+        "dist/core/document-access.mjs"
       ],
       "tests": [
         "tests/governance.test.mjs",
-        "tests/governance-ui.test.mjs"
+        "tests/governance-ui.test.mjs",
+        "tests/housing-approval.test.mjs",
+        "tests/release18-ui.test.mjs"
       ]
     },
     {
