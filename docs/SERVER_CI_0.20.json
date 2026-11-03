@@ -1,0 +1,11 @@
+{
+  "version": "0.20.0-staging",
+  "verifiedDateOman": "2026-11-03",
+  "workflow": "Server deployment checks",
+  "runId": 41573863105,
+  "headSha": "d6241f53056aeab4b477fdf2a37eb5f22fbd15d3",
+  "status": "completed",
+  "conclusion": "success",
+  "url": "https://github.com/xiaobay563-cmyk/masarat/actions/runs/41573863105",
+  "limits": "CI container build, Caddy config, packaged assets, health and persistent database restart; no live VPS DNS/TLS or production load proof"
+}
