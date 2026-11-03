@@ -184,7 +184,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    check(!s.payments.some(x=>x.orderId===o.id&&x.status==='pending_verification'),'payment-verification-required');check(!s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'already-paid');o.quote.status=enumOf(p.decision,['accepted','rejected']);o.quote.decided=now;
    if(p.decision==='accepted'){
     const optional=(o.quote.lines||[]).filter(l=>l.optional);check(!optional.length||Array.isArray(p.selectedCodes),'quote-selection-required');const selected=p.selectedCodes||[];check(new Set(selected).size===selected.length&&selected.every(code=>optional.some(l=>l.code===code)),'invalid-quote-selection');
-    for(const doc of o.quote.attachmentIds||[])check(s.documents.some(d=>d.id===doc&&d.status==='approved_demo'),'document-not-cleared');
+    for(const doc of o.quote.attachmentIds||[])check(s.documents.some(d=>d.id===doc&&['approved_demo','approved'].includes(d.status)),'document-not-cleared');
     o.quote.selectedCodes=selected;o.quote.acceptedAmountBaisa=o.quote.lines?integer(o.quote.lines.filter(l=>!l.optional||selected.includes(l.code)).reduce((n,l)=>n+l.totalBaisa,0)):o.quote.amountBaisa;
     o.priceBaisa=o.quote.acceptedAmountBaisa;o.terms.cancellationFeeBaisa=Math.min(o.terms.cancellationFeeBaisa,o.priceBaisa);o.quote.acceptedBy=a.id;
    }
@@ -233,7 +233,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  case 'housing.inventory':{
    const o=get(s,'orders',p.id);check(o.kind==='sakani'&&['accepted','in_progress'].includes(o.status),'invalid-transition');check(a.id===o.customerId||a.id===o.providerId,'not-participant');
    enumOf(p.phase,['arrival','departure']);check(o.status===(p.phase==='arrival'?'accepted':'in_progress'),'invalid-transition');check(!o.inventoryReports?.[p.phase],'structured-inventory-required');check(!o.inventory?.[p.phase]?.[a.id]?.confirmed,'already-confirmed');
-   const photoIds=p.photoIds||[];check(Array.isArray(photoIds)&&photoIds.length<=10,'invalid-photos');for(const photoId of photoIds)check(s.documents.some(d=>d.id===photoId&&d.ownerId===a.id&&d.orderId===o.id&&d.purpose==='order'&&['image/png','image/jpeg'].includes(d.mime)&&d.status==='approved_demo'),'document-not-cleared');
+   const photoIds=p.photoIds||[];check(Array.isArray(photoIds)&&photoIds.length<=10,'invalid-photos');for(const photoId of photoIds)check(s.documents.some(d=>d.id===photoId&&d.ownerId===a.id&&d.orderId===o.id&&d.purpose==='order'&&['image/png','image/jpeg'].includes(d.mime)&&['approved_demo','approved'].includes(d.status)),'document-not-cleared');
    o.inventory??={};o.inventory[p.phase]??={};o.inventory[p.phase][a.id]={note:text(p.note,2000),confirmed:p.confirmed===true,at:now,photoIds:[...new Set(photoIds)]};result={id:o.id};break;
  }
  case 'order.reschedule':{
@@ -320,7 +320,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
    if(['accepted','in_progress'].includes(next)){check(housingReady(s,get(s,'listings',o.listingId),now),'housing-approval-required');check(!contentBlocked(s,'listing',o.listingId),'content-restricted');if(o.details?.documentId)check(!contentBlocked(s,'document',o.details.documentId),'content-restricted');}
    if(['accepted','in_progress'].includes(next)&&o.consent)check(consentValid(s,o,now),'guardian-consent-required');
    if(next==='accepted'&&o.acceptBy)check(now<o.acceptBy,'acceptance-expired');
-   if(['accepted','in_progress'].includes(next)&&o.serviceCode==='A02')check(s.documents.some(d=>d.id===o.details?.documentId&&d.ownerId===o.customerId&&d.purpose==='printing'&&d.status==='approved_demo'),'document-not-cleared');
+   if(['accepted','in_progress'].includes(next)&&o.serviceCode==='A02')check(s.documents.some(d=>d.id===o.details?.documentId&&d.ownerId===o.customerId&&d.purpose==='printing'&&['approved_demo','approved'].includes(d.status)),'document-not-cleared');
    if(next==='in_progress'){check(!o.substitution||o.substitution.status!=='pending'||o.substitution.expires<=now,'substitution-pending');check(!o.quote||o.quote.status!=='pending'||o.quote.expires<=now,'quote-pending');check(o.start<=now&&now<o.end,'outside-order-period');check(o.priceBaisa===0||s.payments.some(x=>x.orderId===o.id&&x.status==='captured'),'payment-required');if(o.kind==='darb'){check(o.driverId&&o.resourceId,'assignment-required');providerReady(o.driverId);check(!s.orders.some(x=>x.id!==o.id&&x.driverId===o.driverId&&x.status==='in_progress'),'driver-already-driving');const r=get(s,'resources',o.resourceId);check(r.status==='available'&&r.expires>now,'resource-unavailable');}}
    if(next==='in_progress'&&o.kind==='sakani'&&o.purpose!=='visit'){const c=s.contracts.find(c=>c.orderId===o.id&&['proposed','accepted'].includes(c.status));if(c){check(c.status==='accepted','contract-acceptance-required');check(c.depositBaisa===0||c.deposit?.status==='held','deposit-required');}check(o.resourceId,'assignment-required');check(inventoryConfirmed(o,'arrival'),'inventory-confirmation-required');}
    if(next==='completed'&&o.kind==='sakani'&&o.purpose!=='visit')check(inventoryConfirmed(o,'departure'),'inventory-confirmation-required');

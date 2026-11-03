@@ -1,0 +1,14 @@
+✔ HTTP upload, quarantine/rescan, encrypted persistence, cross-account denial and physical deletion (481.76094ms)
+✔ upload binds trusted metadata, encrypts bytes and denies other account; deletion removes bytes and access (40.01051ms)
+✔ scanner outage quarantines; clean rescan releases; infected rescan revokes prior access (25.189462ms)
+✔ invalid extension, oversized data and nonparticipant order do not persist (11.521747ms)
+✔ concurrent scans are bounded per actor (16.851907ms)
+✔ ClamAV adapter sends framed INSTREAM chunks and fails closed for malformed response (12.911484ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 571.514083

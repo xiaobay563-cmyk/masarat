@@ -1,6 +1,6 @@
 {
   "name": "masarat-server",
-  "version": "0.20.0-staging",
+  "version": "0.21.0-staging",
   "private": true,
   "type": "module",
   "engines": {

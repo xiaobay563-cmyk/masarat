@@ -3,7 +3,7 @@ import {housingReady} from './housing-approval.mjs';
 export function canReadDocument(state,actorId,documentId){
  const actor=state.users.find(u=>u.id===actorId&&!u.disabled);
  const d=(state.documents||[]).find(d=>d.id===documentId);
- if(!actor||!d||d.status!=='approved_demo'||(state.contentCases||[]).some(r=>r.targetType==='document'&&r.targetId===d.id&&['restricted','appealed'].includes(r.status)))return false;
+ if(!actor||!d||!['approved_demo','approved'].includes(d.status)||(state.contentCases||[]).some(r=>r.targetType==='document'&&r.targetId===d.id&&['restricted','appealed'].includes(r.status)))return false;
  if(d.ownerId===actorId)return true;
  if(actor.role==='admin'&&(state.providerProfiles||[]).some(r=>[r.licenseId,r.bankEvidenceId].includes(d.id)))return true;
  if((state.housingDossiers||[]).some(r=>(actor.role==='admin'&&[r.rightDocumentId,...r.photoIds].includes(d.id))||(r.photoIds.includes(d.id)&&r.status==='approved'&&r.expires>new Date().toISOString()&&state.listings.some(l=>l.id===r.listingId&&l.status==='active'&&l.version===r.listingVersion&&housingReady(state,l,new Date().toISOString())))))return true;

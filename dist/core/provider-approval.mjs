@@ -1,5 +1,5 @@
 import {serviceCatalog} from './service-catalog.mjs';
-const cleared=(s,id,owner)=>s.documents.some(d=>d.id===id&&d.ownerId===owner&&d.purpose==='provider'&&d.status==='approved_demo'&&!(s.contentCases||[]).some(c=>c.targetType==='document'&&c.targetId===id&&['restricted','appealed'].includes(c.status)));
+const cleared=(s,id,owner)=>s.documents.some(d=>d.id===id&&d.ownerId===owner&&d.purpose==='provider'&&['approved_demo','approved'].includes(d.status)&&!(s.contentCases||[]).some(c=>c.targetType==='document'&&c.targetId===id&&['restricted','appealed'].includes(c.status)));
 export function providerProfile(s,providerId){return (s.providerProfiles||[]).findLast(r=>r.providerId===providerId&&r.status!=='superseded');}
 export function providerApproved(s,pr,now){if(pr.sampleOnly===true)return true;const r=providerProfile(s,pr.id);return Boolean(r&&r.status==='approved'&&r.expires>now&&cleared(s,r.licenseId,pr.id)&&cleared(s,r.bankEvidenceId,pr.id));}
 export function providerScope(s,l){const pr=s.providers.find(p=>p.id===l.providerId);if(pr?.sampleOnly)return true;const r=providerProfile(s,l.providerId);return Boolean(r&&[l.area,...(l.coverage?.areas||[])].every(area=>r.areas.includes(area.normalize('NFKC').trim()))&&(!l.serviceCode||r.serviceCodes.includes(l.serviceCode)));}

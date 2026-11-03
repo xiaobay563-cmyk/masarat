@@ -7,4 +7,4 @@ export function validateDeployment(e){
  if(!/^[A-Z2-7]{32,128}$/.test(e.ADMIN_TOTP_SECRET||''))problems.push('ADMIN_TOTP_SECRET must be a private Base32 authenticator seed');
  return problems;
 }
-if(process.argv[1]?.endsWith('preflight.mjs')){const problems=validateDeployment(process.env);if(!existsSync('/data'))problems.push('/data persistent volume is missing');if(problems.length){console.error(problems.join('\n'));process.exitCode=1;}else console.log('Configuration validated. Staging only: booking sync, payment, OTP and file sync are not connected.');}
+if(process.argv[1]?.endsWith('preflight.mjs')){const problems=validateDeployment(process.env);if(!existsSync('/data'))problems.push('/data persistent volume is missing');if(problems.length){console.error(problems.join('\n'));process.exitCode=1;}else console.log('Configuration validated. Staging only: server booking and file endpoints available; payment, OTP and full UI sync remain incomplete.');}

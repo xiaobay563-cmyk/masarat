@@ -5,7 +5,7 @@ const label=s=>({open:'مفتوح',proposed:'اقتراح تسوية',settled:'�
 export function governancePanel(v,{actor,panel,form,field,select,hidden,act}){
  const admin=v.me.role==='admin',now=new Date().toISOString(),later=new Date(Date.now()+30*86400000).toISOString();
  const reason=()=>field('reason','سبب الإجراء');
- const evidence=o=>'<label>مستندات إثبات معتمدة (اختياري)<select multiple name="evidenceIds">'+v.documents.filter(d=>d.ownerId===actor&&d.orderId===o.id&&d.status==='approved_demo'&&d.purpose==='order').map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join('')+'</select></label>';
+ const evidence=o=>'<label>مستندات إثبات معتمدة (اختياري)<select multiple name="evidenceIds">'+v.documents.filter(d=>d.ownerId===actor&&d.orderId===o.id&&['approved_demo','approved'].includes(d.status)&&d.purpose==='order').map(d=>'<option value="'+esc(d.id)+'">'+esc(d.name)+'</option>').join('')+'</select></label>';
  let html='<h1>جودة الخدمات وتسوية الاعتراضات</h1><p class="muted">المعاينات والقرارات سجلات محلية. التسوية اقتراح من مراجع مستقل، ولا تُصرف الوديعة بالمحاكاة إلا بموافقة الطرفين. ليست حكمًا قضائيًا أو تحققًا ميدانيًا فعليًا.</p>';
  for(const l of v.listings.filter(l=>l.kind==='sakani')){
   const i=l.inspection;

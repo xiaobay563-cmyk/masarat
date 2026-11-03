@@ -16,7 +16,7 @@ export function inventoryCommand(c){const {s,a,p,now,id,check,text,integer,enumO
   const labels=new Set();const items=p.items.map((item,i)=>{
    const label=text(item.label,100);check(!labels.has(label),'duplicate-inventory-item');labels.add(label);
    const photoIds=item.photoIds||[];check(Array.isArray(photoIds)&&photoIds.length<=5&&new Set(photoIds).size===photoIds.length,'invalid-photos');
-   for(const photoId of photoIds)check(s.documents.some(d=>d.id===photoId&&d.ownerId===a.id&&d.orderId===o.id&&d.purpose==='order'&&['image/png','image/jpeg'].includes(d.mime)&&d.status==='approved_demo'),'document-not-cleared');
+   for(const photoId of photoIds)check(s.documents.some(d=>d.id===photoId&&d.ownerId===a.id&&d.orderId===o.id&&d.purpose==='order'&&['image/png','image/jpeg'].includes(d.mime)&&['approved_demo','approved'].includes(d.status)),'document-not-cleared');
    return {key:String(i+1),label,quantity:integer(item.quantity,1,1000),condition:enumOf(item.condition,['good','worn','damaged','missing']),note:text(item.note||'لا ملاحظات',500),photoIds:[...photoIds]};
   });
   o.inventoryReportHistory??=[];if(old)o.inventoryReportHistory.push(structuredClone(old));

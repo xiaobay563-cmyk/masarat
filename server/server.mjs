@@ -1,3 +1,7 @@
+import {DocumentVault} from './document-vault.mjs';
+import {ServerDocuments} from './server-documents.mjs';
+import {clamavScanner} from './clamav.mjs';
+import {canReadDocument} from '../dist/core/document-access.mjs';
 import {DomainStore} from './domain-store.mjs';
 import {BusinessAPI} from './business-api.mjs';
 import {verifyTotp} from './totp.mjs';
@@ -23,6 +27,8 @@ CREATE TABLE IF NOT EXISTS mfa_replays(user_id TEXT NOT NULL,counter INTEGER NOT
 `);
 const businessStore=new DomainStore(database),businessAPI=new BusinessAPI(businessStore);
 if(businessStore.snapshot().mode==='demo')throw Error('Refusing to serve a local demo database as shared business data');
+let vault=null,documents=null;
+if(process.env.VAULT_KEY){const key=Buffer.from(process.env.VAULT_KEY,'base64');if(key.length!==32||key.toString('base64')!==process.env.VAULT_KEY)throw Error('invalid-vault-key');vault=new DocumentVault(resolve(dirname(database),'documents'),{key,scan:clamavScanner({host:process.env.CLAMAV_HOST||'clamav',port:Number(process.env.CLAMAV_PORT||3310)}),canRead:(actor,row)=>{const state=businessStore.snapshot(),d=state.documents?.find(d=>d.blobKey===row.id);return !!d&&canReadDocument(state,actor.id,d.id);}});documents=new ServerDocuments({store:businessStore,vault});}
 const sessionHash=req=>hash((req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('masarat_session='))?.slice(16)||'');
 const now=()=>new Date().toISOString(),hash=s=>createHash('sha256').update(s).digest('hex');
 function password(s,salt=randomBytes(16).toString('hex')){return salt+':'+scryptSync(s,salt,64).toString('hex')}
@@ -31,7 +37,7 @@ function event(id,action){db.prepare('INSERT INTO activity(user_id,action,at) VA
 if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD){if(process.env.ADMIN_PASSWORD.length<14)throw Error('ADMIN_PASSWORD must be at least 14 characters');db.prepare('INSERT OR IGNORE INTO users VALUES(?,?,?,?,?,?)').run(randomBytes(12).toString('hex'), 'مدير المنصة',process.env.ADMIN_EMAIL.toLowerCase(),password(process.env.ADMIN_PASSWORD),'admin',now())}
 const limits=new Map();
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
-async function raw(req){let parts=[],size=0;for await(const c of req){size+=c.length;if(size>65536)throw Error('body-too-large');parts.push(c)}return Buffer.concat(parts)}
+async function raw(req,maxBytes=65536){let parts=[],size=0;for await(const c of req){size+=c.length;if(size>maxBytes)throw Error('body-too-large');parts.push(c)}return Buffer.concat(parts)}
 function user(req){const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('masarat_session='))?.slice(16);if(!token)return null;return db.prepare('SELECT users.id,name,email,role,created FROM sessions JOIN users ON users.id=sessions.user_id WHERE token=? AND expires>?').get(hash(token),Date.now())}
 const server=http.createServer(async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');try{const url=new URL(req.url,origin),p=url.pathname;
 if(p==='/healthz'&&req.method==='GET'){db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:process.env.DEPLOYMENT_MODE||'development',businessSync:'api-only'});}
@@ -59,6 +65,18 @@ if(p.startsWith('/api/')){
   const body=JSON.parse((await raw(req)).toString()),counter=verifyTotp(process.env.ADMIN_TOTP_SECRET,body.code);if(counter===null)return send(res,403,{error:'mfa-invalid'});
   const saved=db.prepare('INSERT OR IGNORE INTO mfa_replays VALUES(?,?)').run(u.id,counter);if(saved.changes!==1)return send(res,403,{error:'mfa-replayed'});db.prepare('INSERT OR REPLACE INTO mfa_grants VALUES(?,?)').run(sessionHash(req),Date.now()+600000);event(u.id,'mfa-verified');return send(res,200,{verified:true,expiresInSeconds:600});
  }
+ if(p==='/api/business/documents'||p.startsWith('/api/business/documents/')){
+  if(!documents)return send(res,503,{error:'document-storage-not-configured'});
+  const assured=!!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(sessionHash(req),Date.now());
+  try{const actor=businessAPI.context(u,assured),parts=p.split('/'),id=parts[4];
+   if(!id&&req.method==='GET')return send(res,200,{documents:documents.list(actor)});
+   if(!id&&req.method==='POST'){const name=decodeURIComponent(req.headers['x-file-name']||'');const bytes=await raw(req,5242880);const result=await documents.upload(actor,{name,bytes,purpose:url.searchParams.get('purpose'),orderId:url.searchParams.get('orderId')||undefined});event(u.id,'document-upload:'+result.id);return send(res,201,result);}
+   if(id&&parts.length===5&&req.method==='GET'){const file=documents.read(actor,id);res.writeHead(200,{'Content-Type':file.mime,'Content-Length':file.bytes.length,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(file.name),'Cache-Control':'no-store','Content-Security-Policy':"sandbox; default-src 'none'"});res.end(file.bytes);event(u.id,'document-read:'+id);return;}
+   if(id&&req.method==='POST'&&parts[5]==='rescan'&&parts.length===6){const result=await documents.rescan(actor,id);event(u.id,'document-rescan:'+id);return send(res,200,result);}
+   if(id&&req.method==='POST'&&parts[5]==='delete'&&parts.length===6){const result=documents.remove(actor,id);event(u.id,'document-delete:'+id);return send(res,200,result);}
+   return send(res,404,{error:'not-found'});
+  }catch(e){const code=e.message;return send(res,code==='mfa-required'?403:code==='body-too-large'||code==='document-size'?413:code==='document-access-denied'?404:code==='scanner-busy'?429:400,{error:/^[a-z]+(?:-[a-z]+)*$/.test(code)?code:'document-request-failed'});}
+ }
  if(p==='/api/business'||p.startsWith('/api/business/')){
   const assured=!!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(sessionHash(req),Date.now());
   try{if(p==='/api/business'&&req.method==='GET')return send(res,200,businessAPI.read(u,assured));if(p==='/api/business/preview'&&req.method==='POST')return send(res,200,businessAPI.preview(u,assured,JSON.parse((await raw(req)).toString())));if(p==='/api/business/commands'&&req.method==='POST')return send(res,200,businessAPI.command(u,assured,JSON.parse((await raw(req)).toString())));return send(res,404,{error:'not-found'});}catch(e){return send(res,e.message==='mfa-required'?403:e.message==='revision-conflict'?409:e.message==='rate-limited'?429:400,{error:e.message});}
@@ -79,5 +97,6 @@ if(p.startsWith('/api/')){
 if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'method'});
 const file=resolve(root,'dist','.'+(p==='/'?'/index.html':decodeURIComponent(p)));if(!file.startsWith(resolve(root,'dist')+'/')||!existsSync(file))return send(res,404,{error:'not-found'});const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.csv':'text/csv','.jpg':'image/jpeg','.ttf':'font/ttf','.png':'image/png'};res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.end(req.method==='HEAD'?undefined:readFileSync(file));
 }catch(e){send(res,e.message==='body-too-large'?413:400,{error:'request-failed'})}});
+server.requestTimeout=30000;server.headersTimeout=10000;
 server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Masarat listening on '+origin));
-let closing=false;function shutdown(){if(closing)return;closing=true;const timer=setTimeout(()=>process.exit(1),10000);timer.unref();server.close(()=>{businessStore.close();db.close();clearTimeout(timer);process.exit(0);});}process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+let closing=false;function shutdown(){if(closing)return;closing=true;const timer=setTimeout(()=>process.exit(1),10000);timer.unref();server.close(()=>{vault?.close();businessStore.close();db.close();clearTimeout(timer);process.exit(0);});}process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);

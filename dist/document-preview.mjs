@@ -8,7 +8,7 @@ export function closeDocumentPreview(){
  if(old.url)URL.revokeObjectURL(old.url);
  old.dialog.remove();old.focus?.focus();
 }
-export async function openDocumentPreview({id,actorId,vault,state}){
+export async function openDocumentPreview({id,actorId,vault,state,notice}){
  closeDocumentPreview();const token=generation;
  const meta=documentForRead(state(),actorId,id);
  const focus=document.activeElement;
@@ -17,6 +17,7 @@ export async function openDocumentPreview({id,actorId,vault,state}){
  documentForRead(state(),actorId,id);
  const dialog=document.createElement('dialog');dialog.className='document-preview';
  dialog.innerHTML='<header><h2 id="preview-title"></h2><button type="button" data-close>إغلاق المعاينة</button></header><p class="muted">معاينة محلية لملف اختبار. عدد الصفحات لا يعدّل مواصفات الطلب تلقائيًا؛ راجع العدد والسعر قبل التأكيد.</p><div class="preview-pages"><button data-prev type="button">السابق</button><span role="status"></span><button data-next type="button">التالي</button></div><div class="preview-content"></div>';
+ if(notice)dialog.querySelector('p').textContent=notice;
  dialog.setAttribute('aria-labelledby','preview-title');dialog.querySelector('h2').textContent=meta.name;
  document.body.append(dialog);current={dialog,focus};
  dialog.querySelector('[data-close]').onclick=closeDocumentPreview;

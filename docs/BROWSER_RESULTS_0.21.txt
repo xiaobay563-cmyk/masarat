@@ -1,0 +1,1 @@
+PASS: real HTTP upload UI, image preview, reload persistence, two isolated accounts, quarantine/rescan, physical deletion, 390px layout, no JS errors. Controlled scanner stub; real ClamAV verified separately in CI.

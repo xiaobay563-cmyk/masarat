@@ -4,7 +4,7 @@ export function unresolvedDispute(s,orderId){return (s.disputes||[]).some(d=>d.o
 export function governance(c){
  const {s,a,p,now,id,check,text,integer,date,enumOf,get,owner,admin,providerReady,emit}=c;
  const mine=o=>check([o.customerId,o.providerId].includes(a.id),'not-participant');
- const evidence=(ids,o)=>{check(Array.isArray(ids)&&ids.length<=10,'invalid-evidence');for(const documentId of ids)check(s.documents.some(d=>d.id===documentId&&d.orderId===o.id&&d.ownerId===a.id&&d.purpose==='order'&&d.status==='approved_demo')&&canReadDocument(s,a.id,documentId),'document-not-cleared');return [...new Set(ids)];};
+ const evidence=(ids,o)=>{check(Array.isArray(ids)&&ids.length<=10,'invalid-evidence');for(const documentId of ids)check(s.documents.some(d=>d.id===documentId&&d.orderId===o.id&&d.ownerId===a.id&&d.purpose==='order'&&['approved_demo','approved'].includes(d.status))&&canReadDocument(s,a.id,documentId),'document-not-cleared');return [...new Set(ids)];};
  const deposit=o=>{const contract=s.contracts.find(x=>x.orderId===o.id&&x.deposit);return contract?{d:contract.deposit,contract}: {d:o.rentalDeposit};};
  switch(c.type){
  case 'inspection.record':{

@@ -16,6 +16,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
       ENABLE_REGISTRATION: "false"
       ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:-}
+      VAULT_KEY: ${VAULT_KEY:?Set a private vault key}
+      CLAMAV_HOST: clamav
     volumes:
       - app_data:/data
       - backups:/backups
@@ -24,6 +26,14 @@ services:
       - /tmp:size=64m,mode=1777
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  clamav:
+    image: clamav/clamav:stable
+    restart: unless-stopped
+    volumes:
+      - clamav_data:/var/lib/clamav
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
@@ -50,6 +60,7 @@ services:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
 volumes:
+  clamav_data:
   app_data:
   backups:
   caddy_data:

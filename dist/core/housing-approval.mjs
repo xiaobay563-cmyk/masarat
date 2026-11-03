@@ -1,5 +1,5 @@
 export const amenityKeys=['water','electricity','internet','kitchen','laundry','parking','accessible'];
-const clear=(s,id,owner)=>s.documents.some(d=>d.id===id&&d.ownerId===owner&&d.purpose==='provider'&&d.status==='approved_demo'&&!(s.contentCases||[]).some(c=>c.targetType==='document'&&c.targetId===id&&['restricted','appealed'].includes(c.status)));
+const clear=(s,id,owner)=>s.documents.some(d=>d.id===id&&d.ownerId===owner&&d.purpose==='provider'&&['approved_demo','approved'].includes(d.status)&&!(s.contentCases||[]).some(c=>c.targetType==='document'&&c.targetId===id&&['restricted','appealed'].includes(c.status)));
 export function housingReady(s,l,now){if(l.kind!=='sakani'||l.sampleOnly===true)return true;const d=(s.housingDossiers||[]).find(d=>d.listingId===l.id&&d.listingVersion===l.version&&d.status==='approved'&&d.expires>now);return Boolean(d&&clear(s,d.rightDocumentId,l.providerId)&&d.photoIds.every(id=>clear(s,id,l.providerId)));}
 export function housingPublic(s,l,now){const d=(s.housingDossiers||[]).find(d=>d.listingId===l.id&&d.listingVersion===l.version&&d.status==='approved'&&d.expires>now);return d&&housingReady(s,l,now)?{amenities:d.amenities,photoIds:d.photoIds,description:d.description,reviewedLocally:true}:null;}
 export function housingApproval(c){const {s,a,p,now,id,check,get,owner,admin,text,date,emit}=c;

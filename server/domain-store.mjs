@@ -17,6 +17,9 @@ export class DomainStore {
    const previous=this.db.prepare('SELECT digest FROM domain_events ORDER BY revision DESC LIMIT 1').get()?.digest||'',body=JSON.stringify(event),digest=createHash('sha256').update(previous+'\n'+body).digest('hex');this.db.prepare('INSERT INTO domain_events VALUES(?,?,?,?)').run(s.revision,body,digest,previous);this.db.prepare('UPDATE domain_state SET revision=?,body=? WHERE id=1').run(s.revision,JSON.stringify(s));this.db.exec('COMMIT');return u.id;
   }catch(e){this.db.exec('ROLLBACK');throw e;}
  }
+ recordDocumentScan(documentId,{digest,status},clock=new Date().toISOString()){
+  if(!['clean','quarantined','rejected'].includes(status))throw Error('invalid-scan-status');this.db.exec('BEGIN IMMEDIATE');try{const s=this.snapshot(),d=s.documents?.find(d=>d.id===documentId);if(!d||d.sha256!==digest||d.status==='deleted')throw Error('scan-document-mismatch');d.status=status==='clean'?'approved':status;d.scan={source:'server-antivirus',at:clock,status};s.revision++;const event={id:s.revision+'-scan',revision:s.revision,actorId:'system:scanner',action:'document.scan',entityId:d.id,at:clock};s.audit.push(event);const previous=this.db.prepare('SELECT digest FROM domain_events ORDER BY revision DESC LIMIT 1').get()?.digest||'',body=JSON.stringify(event),hash=createHash('sha256').update(previous+'\n'+body).digest('hex');this.db.prepare('INSERT INTO domain_events VALUES(?,?,?,?)').run(s.revision,body,hash,previous);this.db.prepare('UPDATE domain_state SET revision=?,body=? WHERE id=1').run(s.revision,JSON.stringify(s));this.db.exec('COMMIT');return {id:d.id,status:d.status};}catch(e){this.db.exec('ROLLBACK');throw e;}
+ }
  snapshot(){return JSON.parse(this.db.prepare('SELECT body FROM domain_state WHERE id=1').get().body);}
  view(actorId,clock){return view(this.snapshot(),actorId,clock);}
  command(actorId,command,{expectedRevision,clock=new Date().toISOString()}={}){
