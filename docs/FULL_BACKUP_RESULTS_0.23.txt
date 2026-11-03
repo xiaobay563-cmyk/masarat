@@ -1,0 +1,13 @@
+✔ full recovery restores account, order, encrypted document, permission isolation and audit together (73.312909ms)
+✔ wrong keys, truncated or substituted encrypted files never leave a restored directory (50.393892ms)
+✔ missing document, symlink and offline attestation fail without publishing a bundle (34.147386ms)
+✔ manifest tampering, missing encrypted entry and existing backup destination are rejected (33.835517ms)
+✔ maintenance wrapper restarts a running app after success or failure and preserves a stopped app (88.757247ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 435.125354

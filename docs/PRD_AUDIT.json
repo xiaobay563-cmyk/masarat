@@ -1,5 +1,5 @@
 {
-  "version": "0.22.0-staging",
+  "version": "0.23.0-staging",
   "date": "2026-11-03",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
@@ -672,20 +672,24 @@
       "id": "N06",
       "title": "التعافي",
       "status": "partial",
-      "implemented": "نسخ SQLite مشفرة ومصادق عليها مع جدولة محلية واحتفاظ واستعادة إلى وجهة جديدة؛ تمرين استعادة يطابق الحالة وسجل التدقيق؛ خادم 0.20 يحفظ الحسابات والأعمال في قاعدة واحدة، ويختبر استعادتها من لقطة مشفرة واحدة",
-      "remaining": "نسخ المرفقات والبنية والتخزين خارج VPS، مراقبة الجدولة وتمرين تعافٍ على الخادم المستهدف؛ لا إثبات RPO/RTO إنتاجي",
+      "implemented": "نسخ SQLite مشفرة ومصادق عليها مع جدولة محلية واحتفاظ واستعادة إلى وجهة جديدة؛ تمرين استعادة يطابق الحالة وسجل التدقيق؛ خادم 0.20 يحفظ الحسابات والأعمال في قاعدة واحدة، ويختبر استعادتها من لقطة مشفرة واحدة؛ نسخة شاملة مشفرة للحسابات والطلبات وفهرس المستندات ومحتواها، مع إيقاف الكاتب أثناء النسخ واستعادة إلى مجلد جديد وفحص مراجع الملفات وفك تشفيرها وسجل التدقيق؛ جدولة يومية اختيارية",
+      "remaining": "تخزين النسخ خارج VPS ومراقبة الجدولة وتنبيهات فشل النسخ أو إعادة التشغيل وتمرين تعافٍ على الخادم المستهدف؛ لم تثبت قيم RPO/RTO إنتاجية؛ النسخ الشامل يحتاج توقفًا قصيرًا ويفترض خدمة كتابة واحدة",
       "evidence": [
         "server/recovery.mjs",
         "server/recovery-scheduler.mjs",
         "tools/recovery-worker.mjs",
         "docs/RECOVERY_DRILL_0.17.json",
         "deploy/backup.mjs",
-        "deploy/backup.sh"
+        "deploy/backup.sh",
+        "deploy/full-backup.mjs",
+        "deploy/full-backup.sh",
+        "deploy/masarat-full-backup.timer"
       ],
       "tests": [
         "tests/integration-boundary.test.mjs",
         "tests/recovery-scheduler.test.mjs",
-        "tests/business-http.test.mjs"
+        "tests/business-http.test.mjs",
+        "tests/full-backup.test.mjs"
       ]
     },
     {

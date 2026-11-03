@@ -1,0 +1,9 @@
+[Unit]
+Description=Masarat full encrypted recovery bundle with brief maintenance stop
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/masarat
+ExecStart=/bin/bash /opt/masarat/deploy/full-backup.sh
+UMask=0077

@@ -15,3 +15,5 @@ deploy/.env
 *.sqlite-shm
 deploy/backup.key
 deploy/backup-export/
+
+deploy/full-backup.lock

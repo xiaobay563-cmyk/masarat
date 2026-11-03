@@ -48,11 +48,18 @@ jobs:
             sleep 1
           done
           docker exec masarat-server-test node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('/data/masarat.sqlite',{readOnly:true});if(db.prepare('SELECT COUNT(*) n FROM users').get().n!==1)process.exit(1);db.close()"
+      - name: Verify full offline backup and restore in runtime container
+        run: |
+          docker stop -t 30 masarat-server-test
+          docker run --rm --read-only --tmpfs /tmp -v masarat-ci-data:/data -v masarat-ci-recovery:/backups -e BACKUP_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e VAULT_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= masarat-server:test node deploy/full-backup.mjs backup /data /backups/ci --offline
+          docker run --rm --read-only --tmpfs /tmp -v masarat-ci-recovery:/backups -e BACKUP_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e VAULT_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= masarat-server:test node deploy/full-backup.mjs restore /backups/ci /backups/restored
+          docker start masarat-server-test
       - name: Cleanup
         if: always()
         run: |
           docker logs masarat-server-test || true
           docker rm -f masarat-server-test || true
           docker volume rm masarat-ci-data || true
+          docker volume rm masarat-ci-recovery || true
           docker rm -f masarat-clamav-test || true
           docker network rm masarat-scan-test || true

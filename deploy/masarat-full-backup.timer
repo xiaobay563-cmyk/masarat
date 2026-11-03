@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily Masarat full backup at 03:00 Oman time
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Dubai
+Persistent=true
+[Install]
+WantedBy=timers.target
