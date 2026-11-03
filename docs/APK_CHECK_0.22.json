@@ -1,0 +1,12 @@
+{
+  "file": "Masarat_0.22.apk",
+  "bytes": 7388913,
+  "sha256": "8efcee44884915590cbbf50de12ddc9f9897d4d1c683cb192ba6970e4f6122f5",
+  "version": "0.22.0-local",
+  "package": "om.masarat.app",
+  "checked_text_assets": 73,
+  "removed_name_matches": [],
+  "normal_entry": true,
+  "commit": "f44cc6c07096bcd6dbc7c66dd4fa54b4d1296a39",
+  "bundled_source_matches_current_dist": true
+}
