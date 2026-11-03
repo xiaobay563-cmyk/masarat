@@ -1,3 +1,4 @@
+import {setImmediate as yieldToIO} from 'node:timers/promises';
 import {AccountSecurity} from './account-security.mjs';
 import {DocumentVault} from './document-vault.mjs';
 import {ServerDocuments} from './server-documents.mjs';
@@ -53,6 +54,8 @@ if(p==='/api/whatsapp/webhook'){
  db.prepare('INSERT OR IGNORE INTO webhook_events VALUES(?,?)').run(hash(b),now());return send(res,200,{received:true,processing:false});
 }
 if(p.startsWith('/api/')){
+ // Let queued sockets finish parsing headers before CPU-heavy synchronous SQLite/domain work.
+ await yieldToIO();
  const mutating=!['GET','HEAD'].includes(req.method);if(mutating&&req.headers.origin!==origin)return send(res,403,{error:'origin'});
  if(['/api/login','/api/register'].includes(p)&&req.method==='POST'){
  const key=req.socket.remoteAddress,entry=limits.get(key)||{n:0,until:Date.now()+600000};if(entry.until<Date.now()){entry.n=0;entry.until=Date.now()+600000}limits.set(key,entry);if(++entry.n>15)return send(res,429,{error:'try-later'});
@@ -101,7 +104,7 @@ if(p.startsWith('/api/')){
  }
  if(p==='/api/business'||p.startsWith('/api/business/')){
   const assured=!!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(sessionHash(req),Date.now());
-  try{if(p==='/api/business'&&req.method==='GET')return send(res,200,businessAPI.read(u,assured));if(p==='/api/business/preview'&&req.method==='POST')return send(res,200,businessAPI.preview(u,assured,JSON.parse((await raw(req)).toString())));if(p==='/api/business/commands'&&req.method==='POST')return send(res,200,businessAPI.command(u,assured,JSON.parse((await raw(req)).toString())));return send(res,404,{error:'not-found'});}catch(e){return send(res,e.message==='mfa-required'?403:e.message==='revision-conflict'?409:e.message==='rate-limited'?429:400,{error:e.message});}
+  try{if(p==='/api/business'&&req.method==='GET')return send(res,200,businessAPI.read(u,assured));if(p==='/api/business/tracking'&&req.method==='POST')return send(res,200,businessAPI.track(u,assured,JSON.parse((await raw(req)).toString())));if(p==='/api/business/preview'&&req.method==='POST')return send(res,200,businessAPI.preview(u,assured,JSON.parse((await raw(req)).toString())));if(p==='/api/business/commands'&&req.method==='POST')return send(res,200,businessAPI.command(u,assured,JSON.parse((await raw(req)).toString())));return send(res,404,{error:'not-found'});}catch(e){return send(res,e.message==='mfa-required'?403:e.message==='revision-conflict'?409:e.message==='rate-limited'?429:400,{error:e.message});}
  }
  if(p==='/api/me'&&req.method==='GET')return send(res,200,{user:u,consent:db.prepare('SELECT * FROM consents WHERE user_id=?').get(u.id)||null});
  if(p==='/api/logout'&&req.method==='POST'){db.prepare('DELETE FROM mfa_grants WHERE token IN (SELECT token FROM sessions WHERE user_id=?)').run(u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);res.setHeader('Set-Cookie','masarat_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{ok:true})}
@@ -119,6 +122,6 @@ if(p.startsWith('/api/')){
 if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'method'});
 const file=resolve(root,'dist','.'+(p==='/'?'/index.html':decodeURIComponent(p)));if(!file.startsWith(resolve(root,'dist')+'/')||!existsSync(file))return send(res,404,{error:'not-found'});const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.csv':'text/csv','.jpg':'image/jpeg','.ttf':'font/ttf','.png':'image/png'};res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.end(req.method==='HEAD'?undefined:readFileSync(file));
 }catch(e){send(res,e.message==='body-too-large'?413:400,{error:'request-failed'})}});
-server.requestTimeout=30000;server.headersTimeout=10000;
-server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Masarat listening on '+origin));
+server.requestTimeout=30000;server.headersTimeout=10000;server.keepAliveTimeout=65000;
+server.listen(port,process.env.HOST||'127.0.0.1',8192,()=>console.log('Masarat listening on '+origin));
 let closing=false;function shutdown(){if(closing)return;closing=true;const timer=setTimeout(()=>process.exit(1),10000);timer.unref();server.close(()=>{vault?.close();businessStore.close();db.close();clearTimeout(timer);process.exit(0);});}process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);

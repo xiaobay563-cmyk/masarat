@@ -1,0 +1,39 @@
+{
+  "date": "2026-11-03T23:24:18.112Z",
+  "workload": "Concurrent authenticated GET /api/business with 500 in-progress trip fixtures; no simulated payment, no production load",
+  "users": 5000,
+  "trips": 500,
+  "peakOutstandingRequests": 5000,
+  "peakReadRequests": 5000,
+  "peakTrackingRequests": 500,
+  "readRequests": 5000,
+  "trackingRequests": 500,
+  "requests": 5500,
+  "passed": 5500,
+  "errors": [],
+  "trackingElapsedMs": 9489,
+  "updatedTrips": 500,
+  "elapsedMs": 13351,
+  "requestsPerSecond": 374,
+  "latencyMs": {
+    "p50": 5705,
+    "p95": 12240,
+    "p99": 13022
+  },
+  "persistedTrips": 500,
+  "auditValid": true,
+  "environment": {
+    "node": "v24.22.1",
+    "platform": "linux",
+    "kernel": "6.18.57",
+    "cpus": 9,
+    "cpu": "AMD EPYC 9V74 80-Core Processor",
+    "memoryBytes": 10451427328,
+    "network": "loopback; no TLS"
+  },
+  "limits": [
+    "Synthetic authenticated read burst plus a concurrent tracking batch; fixtures bypass login password hashing.",
+    "Includes one concurrent position update per trip; not a sustained GPS stream or simultaneous booking-creation test.",
+    "Does not establish mobile latency, TLS performance or production availability."
+  ]
+}

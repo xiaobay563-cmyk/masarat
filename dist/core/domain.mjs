@@ -423,8 +423,8 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  s.idempotency.push({actorId:a.id,key,fingerprint,result:structuredClone(result)});
  return {state:s,result,replayed:false};
 }
-export function view(s,actorId,clock=new Date().toISOString()){
- s=structuredClone(s);initializeOperations(s);for(const o of s.orders)if(o.status==='requested'&&o.acceptBy&&o.acceptBy<=date(clock)){o.status='rejected';o.expired=true;o.reason='انتهت مهلة قبول المعاينة';}
+export function view(s,actorId,clock=new Date().toISOString(),{sharedSnapshot=false}={}){
+ s=sharedSnapshot?{...s,orders:structuredClone(s.orders)}:structuredClone(s);initializeOperations(s);for(const o of s.orders)if(o.status==='requested'&&o.acceptBy&&o.acceptBy<=date(clock)){o.status='rejected';o.expired=true;o.reason='انتهت مهلة قبول المعاينة';}
  const a=get(s,'users',actorId);check(!a.disabled,'account-disabled');const now=date(clock),isAdmin=a.role==='admin';
  const orders=s.orders.filter(o=>isAdmin||participants(o).includes(a.id));const ids=new Set(orders.map(o=>o.id));
  const listings=s.listings.filter(l=>isAdmin||l.providerId===a.id||(l.status==='active'&&!contentBlocked(s,'listing',l.id)&&publicationReady(l)&&providerScope(s,l)&&housingReady(s,l,now)&&l.windows.some(w=>w.end>now)&&s.providers.some(p=>p.id===l.providerId&&p.status==='approved'&&providerApproved(s,p,now)&&p.documents.every(d=>d.expires>now))));

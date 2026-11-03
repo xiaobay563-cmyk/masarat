@@ -12,6 +12,7 @@ export class DomainStore {
  }
  enrollIdentity(identity,clock=new Date().toISOString()){
   if(!identity||typeof identity.id!=='string'||identity.id.length>100||typeof identity.name!=='string'||!['student','teacher','parent','provider','driver','owner','landlord','admin'].includes(identity.role))throw Error('invalid-trusted-identity');
+  const enrolled=this.actor(identity.id);if(enrolled){if(enrolled.disabled)throw Error('account-disabled');return enrolled.id;}
   this.db.exec('BEGIN IMMEDIATE');try{const s=this.snapshot();const old=s.users.find(u=>u.id===identity.id);if(old){if(old.disabled)throw Error('account-disabled');this.db.exec('COMMIT');return old.id;}
    const u={id:identity.id,name:identity.name,role:identity.role,roles:[identity.role],adult:identity.role==='admin',disabled:false,identitySource:'server-session'};s.users.push(u);s.revision++;const event={id:s.revision+'-identity',revision:s.revision,actorId:u.id,action:'identity.enroll',entityId:u.id,at:clock};s.audit.push(event);
    const previous=this.db.prepare('SELECT digest FROM domain_events ORDER BY revision DESC LIMIT 1').get()?.digest||'',body=JSON.stringify(event),digest=createHash('sha256').update(previous+'\n'+body).digest('hex');this.db.prepare('INSERT INTO domain_events VALUES(?,?,?,?)').run(s.revision,body,digest,previous);this.db.prepare('UPDATE domain_state SET revision=?,body=? WHERE id=1').run(s.revision,JSON.stringify(s));this.db.exec('COMMIT');return u.id;
@@ -20,8 +21,9 @@ export class DomainStore {
  recordDocumentScan(documentId,{digest,status},clock=new Date().toISOString()){
   if(!['clean','quarantined','rejected'].includes(status))throw Error('invalid-scan-status');this.db.exec('BEGIN IMMEDIATE');try{const s=this.snapshot(),d=s.documents?.find(d=>d.id===documentId);if(!d||d.sha256!==digest||d.status==='deleted')throw Error('scan-document-mismatch');d.status=status==='clean'?'approved':status;d.scan={source:'server-antivirus',at:clock,status};s.revision++;const event={id:s.revision+'-scan',revision:s.revision,actorId:'system:scanner',action:'document.scan',entityId:d.id,at:clock};s.audit.push(event);const previous=this.db.prepare('SELECT digest FROM domain_events ORDER BY revision DESC LIMIT 1').get()?.digest||'',body=JSON.stringify(event),hash=createHash('sha256').update(previous+'\n'+body).digest('hex');this.db.prepare('INSERT INTO domain_events VALUES(?,?,?,?)').run(s.revision,body,hash,previous);this.db.prepare('UPDATE domain_state SET revision=?,body=? WHERE id=1').run(s.revision,JSON.stringify(s));this.db.exec('COMMIT');return {id:d.id,status:d.status};}catch(e){this.db.exec('ROLLBACK');throw e;}
  }
+ actor(id){const row=this.db.prepare("SELECT value FROM domain_state, json_each(domain_state.body,'$.users') WHERE domain_state.id=1 AND json_extract(value,'$.id')=? LIMIT 1").get(id);return row?JSON.parse(row.value):null;}
  snapshot(){return JSON.parse(this.db.prepare('SELECT body FROM domain_state WHERE id=1').get().body);}
- view(actorId,clock){return view(this.snapshot(),actorId,clock);}
+ view(actorId,clock){const revision=this.db.prepare('SELECT revision FROM domain_state WHERE id=1').get().revision;if(this.projectionSnapshot?.revision!==revision){const row=this.db.prepare('SELECT revision,body FROM domain_state WHERE id=1').get();this.projectionSnapshot={revision:row.revision,state:JSON.parse(row.body)};}return view(this.projectionSnapshot.state,actorId,clock,{sharedSnapshot:true});}
  command(actorId,command,{expectedRevision,clock=new Date().toISOString()}={}){
   this.db.exec('BEGIN IMMEDIATE');
   try{
