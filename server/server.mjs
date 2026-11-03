@@ -1,3 +1,4 @@
+import {AccountSecurity} from './account-security.mjs';
 import {DocumentVault} from './document-vault.mjs';
 import {ServerDocuments} from './server-documents.mjs';
 import {clamavScanner} from './clamav.mjs';
@@ -25,6 +26,7 @@ CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,at TEXT);
 CREATE TABLE IF NOT EXISTS mfa_grants(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS mfa_replays(user_id TEXT NOT NULL,counter INTEGER NOT NULL,PRIMARY KEY(user_id,counter));
 `);
+const accountSecurity=new AccountSecurity(db);
 const businessStore=new DomainStore(database),businessAPI=new BusinessAPI(businessStore);
 if(businessStore.snapshot().mode==='demo')throw Error('Refusing to serve a local demo database as shared business data');
 let vault=null,documents=null;
@@ -59,6 +61,26 @@ if(p.startsWith('/api/')){
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(b.email);if(!u||!verify(b.password,u.password))return send(res,401,{error:'invalid-credentials'});const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token),u.id,Date.now()+8*3600000);res.setHeader('Set-Cookie',`masarat_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${origin.startsWith('https:')?'; Secure':''}`);event(u.id,'login');return send(res,200,{user:{id:u.id,name:u.name,role:u.role}});
  }
  const u=user(req);if(!u)return send(res,401,{error:'login-required'});
+ if(p==='/api/mfa/recovery'&&req.method==='POST'){
+  if(u.role!=='admin')return send(res,403,{error:'admin-required'});
+  const body=JSON.parse((await raw(req)).toString());try{const result=accountSecurity.redeem(u.id,body.code,sessionHash(req));event(u.id,'mfa-recovered');return send(res,200,result);}catch(e){event(u.id,'mfa-recovery-failed');return send(res,e.message==='recovery-rate-limited'?429:403,{error:e.message==='recovery-rate-limited'?e.message:'recovery-invalid'});}
+ }
+ if(p.startsWith('/api/account/')){
+  const token=sessionHash(req),assured=!!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(token,Date.now());
+  if(u.role==='admin'&&!assured)return send(res,403,{error:'mfa-required'});
+  if(p==='/api/account/security'&&req.method==='GET')return send(res,200,{role:u.role,sessions:db.prepare('SELECT token,expires FROM sessions WHERE user_id=? AND expires>?').all(u.id,Date.now()).map(s=>({current:s.token===token,expires:s.expires})),recoveryCodesRemaining:u.role==='admin'?accountSecurity.remaining(u.id):null});
+  if(req.method!=='POST')return send(res,404,{error:'not-found'});
+  const b=JSON.parse((await raw(req)).toString()),stored=db.prepare('SELECT password FROM users WHERE id=?').get(u.id).password;
+  const limitKey='security:'+u.id,limit=limits.get(limitKey)||{n:0,until:Date.now()+300000};if(limit.until<Date.now()){limit.n=0;limit.until=Date.now()+300000;}limits.set(limitKey,limit);if(++limit.n>5)return send(res,429,{error:'try-later'});
+  if(typeof b.password!=='string'||b.password.length>256||!verify(b.password,stored))return send(res,403,{error:'password-invalid'});
+  if(p==='/api/account/recovery-codes'){if(u.role!=='admin')return send(res,403,{error:'admin-required'});const codes=accountSecurity.rotate(u.id);event(u.id,'recovery-codes-rotated');return send(res,200,{codes});}
+  if(p==='/api/account/revoke-others'){const revoked=accountSecurity.revokeOthers(u.id,token);event(u.id,'other-sessions-revoked');return send(res,200,{revoked});}
+  if(p==='/api/account/password'){
+   if(typeof b.newPassword!=='string'||b.newPassword.length<14||b.newPassword.length>256||b.newPassword===b.password)return send(res,400,{error:'new-password-invalid'});
+   const next=password(b.newPassword);db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password=? WHERE id=?').run(next,u.id);db.prepare('DELETE FROM mfa_grants WHERE token IN (SELECT token FROM sessions WHERE user_id=?)').run(u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);event(u.id,'password-changed');db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}res.setHeader('Set-Cookie','masarat_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{loginRequired:true});
+  }
+  return send(res,404,{error:'not-found'});
+ }
  if(p==='/api/mfa/verify'&&req.method==='POST'){
   if(u.role!=='admin')return send(res,403,{error:'admin-required'});if(!process.env.ADMIN_TOTP_SECRET)return send(res,503,{error:'mfa-not-configured'});
   const key='mfa:'+u.id,entry=limits.get(key)||{n:0,until:Date.now()+300000};if(entry.until<Date.now()){entry.n=0;entry.until=Date.now()+300000;}limits.set(key,entry);if(++entry.n>5)return send(res,429,{error:'try-later'});

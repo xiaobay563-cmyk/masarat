@@ -1,7 +1,7 @@
 name: Server deployment checks
 on:
   push:
-    paths: ['server/**', 'deploy/**', 'dist/server-console*', 'dist/server-bookings*', 'dist/server-documents*', 'tests/deployment.test.mjs', 'tests/business*', '.dockerignore', '.github/workflows/server-deployment.yml']
+    paths: ['server/**', 'deploy/**', 'dist/server-*', 'tests/deployment.test.mjs', 'tests/business*', '.dockerignore', '.github/workflows/server-deployment.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build runtime image
         run: docker build -f deploy/Dockerfile -t masarat-server:test .
+      - name: Verify account security and communications in runtime image
+        run: docker run --rm --read-only --tmpfs /tmp -v "$PWD/tests:/app/tests:ro" -v "$PWD/qa/server-fixture24.mjs:/app/qa/server-fixture24.mjs:ro" masarat-server:test node --test --test-concurrency=1 tests/account-security.test.mjs tests/account-security-http.test.mjs tests/communications-http.test.mjs
       - name: Validate Caddy configuration
         run: |
           hash=$(docker run --rm caddy:2-alpine caddy hash-password --plaintext 'ci-only-review-password')

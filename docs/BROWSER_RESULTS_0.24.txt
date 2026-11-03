@@ -1,0 +1,1 @@
+PASS: isolated customer/provider pages exchange escaped messages, read notifications, create/reply to tickets and publish one review; admin login, one-time recovery code display/use and review moderation; reload persistence, 390px layouts, no JS errors. Synthetic fixture only; no push, WhatsApp, email or live money.

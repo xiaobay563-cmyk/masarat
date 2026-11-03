@@ -1,0 +1,12 @@
+✔ HTTP password change revokes sessions; admin recovery requires login and codes rotate once with MFA (607.608953ms)
+✔ recovery codes are hashed, one-use, user scoped, rotated and transactionally grant MFA (4.966104ms)
+✔ recovery throttling survives new service instance and unlocks after window (1.201714ms)
+✔ other-session revocation is scoped and preserves the current session (5.134442ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 703.527594

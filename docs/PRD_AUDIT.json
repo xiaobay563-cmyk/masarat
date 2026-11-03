@@ -1,5 +1,5 @@
 {
-  "version": "0.23.0-staging",
+  "version": "0.24.0-staging",
   "date": "2026-11-03",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
@@ -14,8 +14,8 @@
       "id": "C01",
       "title": "الهوية والأدوار",
       "status": "partial",
-      "implemented": "خدمة هوية وOTP وصلاحيات وأدوار متعددة ومراجعة المزود؛ ربط حساب جلسة الخادم بأوامر الأعمال دون actorId من العميل، وتسجيل مراجع عمر للأهلية ومصادقة TOTP للإدارة",
-      "remaining": "OTP الهاتف وإثبات الهوية والعمر الفعلي، استرداد الحساب وMFA، واستكمال ربط جميع الواجهات. الحساب الجديد غير مثبت البلوغ افتراضيًا",
+      "implemented": "خدمة هوية وOTP وصلاحيات وأدوار متعددة ومراجعة المزود؛ ربط حساب جلسة الخادم بأوامر الأعمال دون actorId من العميل، وتسجيل مراجع عمر للأهلية ومصادقة TOTP للإدارة؛ تغيير كلمة المرور مع إبطال جميع الجلسات، إنهاء الجلسات الأخرى، ورموز استرداد MFA أحادية الاستخدام محفوظة كبصمات مع حد محاولات دائم وصفحة أمان خادمية",
+      "remaining": "OTP الهاتف وإثبات الهوية والعمر الفعلي، استرداد كلمة المرور المنسية بقناة موثوقة، تدوير مفتاح TOTP واستكمال ربط بقية الواجهات. رموز الاسترداد تتطلب كلمة المرور ورموزًا مولدة مسبقًا",
       "evidence": [
         "server/identity.mjs",
         "server/application-service.mjs",
@@ -23,13 +23,18 @@
         "server/business-api.mjs",
         "server/server.mjs",
         "server/totp.mjs",
-        "dist/server-bookings.mjs"
+        "dist/server-bookings.mjs",
+        "server/account-security.mjs",
+        "dist/server-security.mjs"
       ],
       "tests": [
         "tests/identity.test.mjs",
         "tests/operations.test.mjs",
         "tests/business-api.test.mjs",
-        "tests/business-http.test.mjs"
+        "tests/business-http.test.mjs",
+        "tests/account-security.test.mjs",
+        "tests/account-security-http.test.mjs",
+        "qa/server24.cjs"
       ]
     },
     {
@@ -92,15 +97,16 @@
       "id": "C05",
       "title": "الطلبات والمراسلة",
       "status": "local",
-      "implemented": "سجل طلبات ومراسلة وحظر وبلاغات وتدقيق؛ قوالب ثابتة للقاصر تظهر لولي الأمر والمزود دون نص حر أو إثبات صعود تلقائي؛ API أعمال بجلسات موثوقة ومعاينة سعر وتأكيد وحفظ مشترك للطلبات، وصفحة حجوزات خادمية مستقلة مجربة بجلستين",
-      "remaining": "إكمال نقل الواجهة الأصلية والمراسلة والإشعارات والمرفقات إلى الخادم؛ لا ترحيل تلقائي لبيانات التجربة المحلية",
+      "implemented": "سجل طلبات ومراسلة وحظر وبلاغات وتدقيق؛ قوالب ثابتة للقاصر تظهر لولي الأمر والمزود دون نص حر أو إثبات صعود تلقائي؛ API أعمال بجلسات موثوقة ومعاينة سعر وتأكيد وحفظ مشترك للطلبات، وصفحة حجوزات خادمية مستقلة مجربة بجلستين؛ مراسلات وبلاغات وردود فعلية بالخادم مع حظر المراسلات وعزل المشاركين وحماية القاصر، دون localStorage في صفحة المتابعة",
+      "remaining": "مزامنة الواجهة الأصلية للجوال وربط Push والمرفقات بسيناريوهات الخدمات كاملة؛ لا ترحيل تلقائي لبيانات التجربة المحلية",
       "evidence": [
         "dist/core/domain.mjs",
         "dist/core/operations.mjs",
         "dist/core/care.mjs",
         "dist/care-panel.mjs",
         "server/business-api.mjs",
-        "dist/server-bookings.mjs"
+        "dist/server-bookings.mjs",
+        "dist/server-inbox.mjs"
       ],
       "tests": [
         "tests/domain.test.mjs",
@@ -108,22 +114,27 @@
         "tests/care.test.mjs",
         "tests/care-ui.test.mjs",
         "tests/business-http.test.mjs",
-        "qa/server-bookings20.cjs"
+        "qa/server-bookings20.cjs",
+        "tests/communications-http.test.mjs",
+        "qa/server24.cjs"
       ]
     },
     {
       "id": "C06",
       "title": "الإشعارات والتقييم",
       "status": "partial",
-      "implemented": "إشعارات داخلية وتقييم واحد بعد الإكمال وتقييم سائق؛ صندوق إرسال مستقل",
+      "implemented": "إشعارات داخلية وتقييم واحد بعد الإكمال وتقييم سائق؛ صندوق إرسال مستقل؛ صفحة خادمية تعرض الإشعارات وتحددها مقروءة وتتيح تقييم الطلب المكتمل مرة واحدة ومراجعة الإدارة، واختبار الحسابات المستقلة والاستمرار بعد إعادة تشغيل الخادم",
       "remaining": "ربط push وإرسال احتياطي للتنبيهات الحرجة واختبار التسليم على الأجهزة",
       "evidence": [
         "dist/core/domain.mjs",
-        "server/integration-boundary.mjs"
+        "server/integration-boundary.mjs",
+        "dist/server-inbox.mjs"
       ],
       "tests": [
         "tests/domain.test.mjs",
-        "tests/integration-boundary.test.mjs"
+        "tests/integration-boundary.test.mjs",
+        "tests/communications-http.test.mjs",
+        "qa/server24.cjs"
       ]
     },
     {
@@ -647,8 +658,8 @@
       "id": "N05",
       "title": "الأمن",
       "status": "partial",
-      "implemented": "صلاحيات وعزل ملفات وتشفيرها وحدود طلبات وخدمة هوية وحد MFA غير مربوط؛ TOTP فعلي لواجهات إدارة الخادم، صلاحية محددة للجلسة ومنع إعادة استخدام الرمز؛ رفض هوية العميل والمحاكاة المالية في API؛ رفع خادمي مشفر وفحص ClamAV ومعاينة وإعادة فحص وحذف بصلاحيات الجلسة في صفحة المستندات المستقلة",
-      "remaining": "اختبار TLS على VPS الحقيقي، ربط المرفقات ببقية الواجهات، استرداد MFA وتدوير الأسرار، وتدقيق أمني مستقل",
+      "implemented": "صلاحيات وعزل ملفات وتشفيرها وحدود طلبات وخدمة هوية وحد MFA غير مربوط؛ TOTP فعلي لواجهات إدارة الخادم، صلاحية محددة للجلسة ومنع إعادة استخدام الرمز؛ رفض هوية العميل والمحاكاة المالية في API؛ رفع خادمي مشفر وفحص ClamAV ومعاينة وإعادة فحص وحذف بصلاحيات الجلسة في صفحة المستندات المستقلة؛ استرداد MFA برموز أحادية الاستخدام، حد محاولات محفوظ بقاعدة البيانات، إبطال الجلسات عند تغيير كلمة المرور وعدم إظهار رموز الجلسات في الواجهة",
+      "remaining": "اختبار TLS على VPS الحقيقي، ربط المرفقات ببقية الواجهات، تدوير الأسرار ومفتاح TOTP واسترداد كلمة المرور المنسية بقناة موثوقة، وتدقيق أمني مستقل",
       "evidence": [
         "server/identity.mjs",
         "server/application-service.mjs",
@@ -657,7 +668,9 @@
         "server/business-api.mjs",
         "server/server-documents.mjs",
         "server/clamav.mjs",
-        "dist/server-documents.mjs"
+        "dist/server-documents.mjs",
+        "server/account-security.mjs",
+        "dist/server-security.mjs"
       ],
       "tests": [
         "tests/identity.test.mjs",
@@ -665,7 +678,10 @@
         "tests/business-api.test.mjs",
         "tests/business-http.test.mjs",
         "tests/server-documents-http.test.mjs",
-        "qa/server-documents21.cjs"
+        "qa/server-documents21.cjs",
+        "tests/account-security.test.mjs",
+        "tests/account-security-http.test.mjs",
+        "qa/server24.cjs"
       ]
     },
     {
