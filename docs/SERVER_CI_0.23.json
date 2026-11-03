@@ -1,0 +1,117 @@
+{
+  "run": 41618045726,
+  "commit": "7a0e3e99c67e52e4dbdf57fdf31f4afd2e0e627c",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 125856333743,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-03T10:17:40Z",
+          "completed_at": "2026-11-03T10:17:41Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-03T10:17:41Z",
+          "completed_at": "2026-11-03T10:17:42Z"
+        },
+        {
+          "name": "Build runtime image",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-03T10:17:42Z",
+          "completed_at": "2026-11-03T10:17:53Z"
+        },
+        {
+          "name": "Validate Caddy configuration",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-03T10:17:53Z",
+          "completed_at": "2026-11-03T10:17:56Z"
+        },
+        {
+          "name": "Start private antivirus service",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-03T10:17:56Z",
+          "completed_at": "2026-11-03T10:17:59Z"
+        },
+        {
+          "name": "Start with persistent data and read-only filesystem",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-03T10:17:59Z",
+          "completed_at": "2026-11-03T10:18:02Z"
+        },
+        {
+          "name": "Verify antivirus with benign bytes and EICAR test",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-03T10:18:02Z",
+          "completed_at": "2026-11-03T10:18:17Z"
+        },
+        {
+          "name": "Check packaged browser assets",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-11-03T10:18:17Z",
+          "completed_at": "2026-11-03T10:18:17Z"
+        },
+        {
+          "name": "Restart and check persistent admin",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-03T10:18:17Z",
+          "completed_at": "2026-11-03T10:18:19Z"
+        },
+        {
+          "name": "Verify full offline backup and restore in runtime container",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-03T10:18:19Z",
+          "completed_at": "2026-11-03T10:18:20Z"
+        },
+        {
+          "name": "Cleanup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-03T10:18:20Z",
+          "completed_at": "2026-11-03T10:18:21Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 22,
+          "started_at": "2026-11-03T10:18:21Z",
+          "completed_at": "2026-11-03T10:18:21Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 23,
+          "started_at": "2026-11-03T10:18:21Z",
+          "completed_at": "2026-11-03T10:18:21Z"
+        }
+      ]
+    }
+  ]
+}
