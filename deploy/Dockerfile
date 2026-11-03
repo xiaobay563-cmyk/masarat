@@ -1,8 +1,16 @@
+FROM node:24-bookworm-slim AS assets
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY dist ./dist
+COPY tools/restore-assets.mjs tools/binary-assets.json tools/prepare-vendor.mjs ./tools/
+RUN node tools/restore-assets.mjs && node tools/prepare-vendor.mjs
+
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --chown=node:node server ./server
-COPY --chown=node:node dist ./dist
+COPY --from=assets --chown=node:node /build/dist ./dist
 COPY --chown=node:node deploy ./deploy
 RUN mkdir -p /data /backups && chown node:node /data /backups
 USER node

@@ -1,4 +1,4 @@
-// Deliberately not attached to server.mjs. HTTP/session integration is deferred.
+// SQLite business store. Trusted HTTP sessions are bound through business-api.mjs.
 import {DatabaseSync} from 'node:sqlite';
 import {execute,view,emptyState,DomainError} from '../dist/core/domain.mjs';
 import {createHash} from 'node:crypto';
@@ -9,6 +9,13 @@ export class DomainStore {
   if(filename!==':memory:')mkdirSync(dirname(filename),{recursive:true});
   this.db=new DatabaseSync(filename);this.db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS domain_state (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS domain_events (revision INTEGER PRIMARY KEY, body TEXT NOT NULL, digest TEXT NOT NULL, previous_digest TEXT NOT NULL);');
   this.db.prepare('INSERT OR IGNORE INTO domain_state VALUES(1,?,?)').run(initialState.revision,JSON.stringify(initialState));
+ }
+ enrollIdentity(identity,clock=new Date().toISOString()){
+  if(!identity||typeof identity.id!=='string'||identity.id.length>100||typeof identity.name!=='string'||!['student','teacher','parent','provider','driver','owner','landlord','admin'].includes(identity.role))throw Error('invalid-trusted-identity');
+  this.db.exec('BEGIN IMMEDIATE');try{const s=this.snapshot();const old=s.users.find(u=>u.id===identity.id);if(old){if(old.disabled)throw Error('account-disabled');this.db.exec('COMMIT');return old.id;}
+   const u={id:identity.id,name:identity.name,role:identity.role,roles:[identity.role],adult:identity.role==='admin',disabled:false,identitySource:'server-session'};s.users.push(u);s.revision++;const event={id:s.revision+'-identity',revision:s.revision,actorId:u.id,action:'identity.enroll',entityId:u.id,at:clock};s.audit.push(event);
+   const previous=this.db.prepare('SELECT digest FROM domain_events ORDER BY revision DESC LIMIT 1').get()?.digest||'',body=JSON.stringify(event),digest=createHash('sha256').update(previous+'\n'+body).digest('hex');this.db.prepare('INSERT INTO domain_events VALUES(?,?,?,?)').run(s.revision,body,digest,previous);this.db.prepare('UPDATE domain_state SET revision=?,body=? WHERE id=1').run(s.revision,JSON.stringify(s));this.db.exec('COMMIT');return u.id;
+  }catch(e){this.db.exec('ROLLBACK');throw e;}
  }
  snapshot(){return JSON.parse(this.db.prepare('SELECT body FROM domain_state WHERE id=1').get().body);}
  view(actorId,clock){return view(this.snapshot(),actorId,clock);}

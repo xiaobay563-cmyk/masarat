@@ -1,7 +1,7 @@
 name: Server deployment checks
 on:
   push:
-    paths: ['server/**', 'deploy/**', 'dist/server-console*', 'tests/deployment.test.mjs', '.dockerignore', '.github/workflows/server-deployment.yml']
+    paths: ['server/**', 'deploy/**', 'dist/server-console*', 'dist/server-bookings*', 'tests/deployment.test.mjs', 'tests/business*', '.dockerignore', '.github/workflows/server-deployment.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,13 +19,15 @@ jobs:
           docker run --rm -e APP_DOMAIN=stage.masarat.test -e ACME_EMAIL=ci@masarat.test -e STAGING_USER=reviewer -e STAGING_PASSWORD_HASH="$hash" -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
       - name: Start with persistent data and read-only filesystem
         run: |
-          docker run -d --name masarat-server-test --read-only --tmpfs /tmp -v masarat-ci-data:/data -e HOST=0.0.0.0 -e PORT=8080 -e APP_ORIGIN=https://stage.masarat.test -e DEPLOYMENT_MODE=staging -e DB_PATH=/data/masarat.sqlite -e ADMIN_EMAIL=ci@masarat.test -e ADMIN_PASSWORD=ci-only-password-not-a-live-secret -e ENABLE_REGISTRATION=false masarat-server:test
+          docker run -d --name masarat-server-test --read-only --tmpfs /tmp -v masarat-ci-data:/data -e HOST=0.0.0.0 -e PORT=8080 -e APP_ORIGIN=https://stage.masarat.test -e DEPLOYMENT_MODE=staging -e DB_PATH=/data/masarat.sqlite -e ADMIN_EMAIL=ci@masarat.test -e ADMIN_PASSWORD=ci-only-password-not-a-live-secret -e ADMIN_TOTP_SECRET=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ -e ENABLE_REGISTRATION=false masarat-server:test
           for attempt in $(seq 1 30); do
             if docker exec masarat-server-test node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"; then exit 0; fi
             sleep 1
           done
           docker logs masarat-server-test
           exit 1
+      - name: Check packaged browser assets
+        run: docker exec masarat-server-test node -e "const fs=require('node:fs');for(const file of ['dist/assets/tajawal-0.ttf','dist/vendor/pdfjs/pdf.mjs','dist/vendor/pdfjs/pdf.worker.mjs'])if(fs.statSync(file).size<100)process.exit(1)"
       - name: Restart and check persistent admin
         run: |
           docker restart masarat-server-test

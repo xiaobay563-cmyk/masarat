@@ -1,3 +1,6 @@
+import {DomainStore} from './domain-store.mjs';
+import {BusinessAPI} from './business-api.mjs';
+import {verifyTotp} from './totp.mjs';
 import {validateDeployment} from '../deploy/preflight.mjs';
 import http from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
@@ -15,7 +18,12 @@ CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY,user_id TEXT,action T
 CREATE TABLE IF NOT EXISTS consents(user_id TEXT PRIMARY KEY REFERENCES users(id),adult INTEGER,analytics INTEGER,marketing INTEGER,whatsapp INTEGER,updated TEXT);
 CREATE TABLE IF NOT EXISTS ads(id TEXT PRIMARY KEY,title TEXT,path TEXT,status TEXT);
 CREATE TABLE IF NOT EXISTS webhook_events(id TEXT PRIMARY KEY,at TEXT);
+CREATE TABLE IF NOT EXISTS mfa_grants(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mfa_replays(user_id TEXT NOT NULL,counter INTEGER NOT NULL,PRIMARY KEY(user_id,counter));
 `);
+const businessStore=new DomainStore(database),businessAPI=new BusinessAPI(businessStore);
+if(businessStore.snapshot().mode==='demo')throw Error('Refusing to serve a local demo database as shared business data');
+const sessionHash=req=>hash((req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('masarat_session='))?.slice(16)||'');
 const now=()=>new Date().toISOString(),hash=s=>createHash('sha256').update(s).digest('hex');
 function password(s,salt=randomBytes(16).toString('hex')){return salt+':'+scryptSync(s,salt,64).toString('hex')}
 function verify(s,stored){const [salt]=stored.split(':');return timingSafeEqual(Buffer.from(password(s,salt)),Buffer.from(stored))}
@@ -26,7 +34,7 @@ function send(res,status,data){res.writeHead(status,{'Content-Type':'application
 async function raw(req){let parts=[],size=0;for await(const c of req){size+=c.length;if(size>65536)throw Error('body-too-large');parts.push(c)}return Buffer.concat(parts)}
 function user(req){const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('masarat_session='))?.slice(16);if(!token)return null;return db.prepare('SELECT users.id,name,email,role,created FROM sessions JOIN users ON users.id=sessions.user_id WHERE token=? AND expires>?').get(hash(token),Date.now())}
 const server=http.createServer(async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');try{const url=new URL(req.url,origin),p=url.pathname;
-if(p==='/healthz'&&req.method==='GET'){db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:process.env.DEPLOYMENT_MODE||'development',businessSync:false});}
+if(p==='/healthz'&&req.method==='GET'){db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:process.env.DEPLOYMENT_MODE||'development',businessSync:'api-only'});}
 if(p==='/api/whatsapp/webhook'){
  if(req.method==='GET'){if(process.env.WHATSAPP_VERIFY_TOKEN&&url.searchParams.get('hub.verify_token')===process.env.WHATSAPP_VERIFY_TOKEN&&url.searchParams.get('hub.mode')==='subscribe'){res.end(url.searchParams.get('hub.challenge')||'');return}return send(res,403,{error:'verification-failed'})}
  if(req.method!=='POST')return send(res,405,{error:'method'});
@@ -45,11 +53,21 @@ if(p.startsWith('/api/')){
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(b.email);if(!u||!verify(b.password,u.password))return send(res,401,{error:'invalid-credentials'});const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token),u.id,Date.now()+8*3600000);res.setHeader('Set-Cookie',`masarat_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${origin.startsWith('https:')?'; Secure':''}`);event(u.id,'login');return send(res,200,{user:{id:u.id,name:u.name,role:u.role}});
  }
  const u=user(req);if(!u)return send(res,401,{error:'login-required'});
+ if(p==='/api/mfa/verify'&&req.method==='POST'){
+  if(u.role!=='admin')return send(res,403,{error:'admin-required'});if(!process.env.ADMIN_TOTP_SECRET)return send(res,503,{error:'mfa-not-configured'});
+  const key='mfa:'+u.id,entry=limits.get(key)||{n:0,until:Date.now()+300000};if(entry.until<Date.now()){entry.n=0;entry.until=Date.now()+300000;}limits.set(key,entry);if(++entry.n>5)return send(res,429,{error:'try-later'});
+  const body=JSON.parse((await raw(req)).toString()),counter=verifyTotp(process.env.ADMIN_TOTP_SECRET,body.code);if(counter===null)return send(res,403,{error:'mfa-invalid'});
+  const saved=db.prepare('INSERT OR IGNORE INTO mfa_replays VALUES(?,?)').run(u.id,counter);if(saved.changes!==1)return send(res,403,{error:'mfa-replayed'});db.prepare('INSERT OR REPLACE INTO mfa_grants VALUES(?,?)').run(sessionHash(req),Date.now()+600000);event(u.id,'mfa-verified');return send(res,200,{verified:true,expiresInSeconds:600});
+ }
+ if(p==='/api/business'||p.startsWith('/api/business/')){
+  const assured=!!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(sessionHash(req),Date.now());
+  try{if(p==='/api/business'&&req.method==='GET')return send(res,200,businessAPI.read(u,assured));if(p==='/api/business/preview'&&req.method==='POST')return send(res,200,businessAPI.preview(u,assured,JSON.parse((await raw(req)).toString())));if(p==='/api/business/commands'&&req.method==='POST')return send(res,200,businessAPI.command(u,assured,JSON.parse((await raw(req)).toString())));return send(res,404,{error:'not-found'});}catch(e){return send(res,e.message==='mfa-required'?403:e.message==='revision-conflict'?409:e.message==='rate-limited'?429:400,{error:e.message});}
+ }
  if(p==='/api/me'&&req.method==='GET')return send(res,200,{user:u,consent:db.prepare('SELECT * FROM consents WHERE user_id=?').get(u.id)||null});
- if(p==='/api/logout'&&req.method==='POST'){db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);res.setHeader('Set-Cookie','masarat_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{ok:true})}
+ if(p==='/api/logout'&&req.method==='POST'){db.prepare('DELETE FROM mfa_grants WHERE token IN (SELECT token FROM sessions WHERE user_id=?)').run(u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);res.setHeader('Set-Cookie','masarat_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{ok:true})}
  if(p==='/api/consent'&&req.method==='POST'){const b=JSON.parse((await raw(req)).toString()),adult=b.adult===true,marketing=adult&&b.marketing===true;db.prepare('INSERT OR REPLACE INTO consents VALUES(?,?,?,?,?,?)').run(u.id,+adult,+(b.analytics===true),+marketing,+(marketing&&b.whatsapp===true),now());event(u.id,'consent-updated');return send(res,200,{ok:true})}
  if(p==='/api/export'&&req.method==='GET'){event(u.id,'data-export');return send(res,200,{user:u,consent:db.prepare('SELECT * FROM consents WHERE user_id=?').get(u.id),activity:db.prepare('SELECT action,at FROM activity WHERE user_id=?').all(u.id)})}
- if(p.startsWith('/api/admin/')){if(u.role!=='admin')return send(res,403,{error:'admin-required'});
+ if(p.startsWith('/api/admin/')){if(u.role!=='admin')return send(res,403,{error:'admin-required'});if(!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(sessionHash(req),Date.now()))return send(res,403,{error:'mfa-required'});
  if(p==='/api/admin/stats'&&req.method==='GET')return send(res,200,{users:db.prepare('SELECT COUNT(*) n FROM users').get().n,activity:db.prepare('SELECT COUNT(*) n FROM activity').get().n,ads:db.prepare('SELECT COUNT(*) n FROM ads').get().n,marketing:db.prepare('SELECT COUNT(*) n FROM consents WHERE marketing=1').get().n});
  if(p==='/api/admin/users'&&req.method==='GET'){event(u.id,'admin-users-view');return send(res,200,{users:db.prepare('SELECT id,name,role,created FROM users ORDER BY created DESC LIMIT 200').all()})}
  if(p.startsWith('/api/admin/users/')&&req.method==='GET'){const id=decodeURIComponent(p.split('/').at(-1)),target=db.prepare('SELECT id,name,email,role,created FROM users WHERE id=?').get(id);if(!target)return send(res,404,{error:'not-found'});event(u.id,'admin-profile-view:'+id);return send(res,200,{user:target,activity:db.prepare('SELECT action,at FROM activity WHERE user_id=? ORDER BY id DESC LIMIT 200').all(id),consent:db.prepare('SELECT * FROM consents WHERE user_id=?').get(id)})}
@@ -62,4 +80,4 @@ if(!['GET','HEAD'].includes(req.method))return send(res,405,{error:'method'});
 const file=resolve(root,'dist','.'+(p==='/'?'/index.html':decodeURIComponent(p)));if(!file.startsWith(resolve(root,'dist')+'/')||!existsSync(file))return send(res,404,{error:'not-found'});const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.csv':'text/csv','.jpg':'image/jpeg','.ttf':'font/ttf','.png':'image/png'};res.setHeader('Content-Type',types[extname(file)]||'application/octet-stream');res.end(req.method==='HEAD'?undefined:readFileSync(file));
 }catch(e){send(res,e.message==='body-too-large'?413:400,{error:'request-failed'})}});
 server.listen(port,process.env.HOST||'127.0.0.1',()=>console.log('Masarat listening on '+origin));
-let closing=false;function shutdown(){if(closing)return;closing=true;const timer=setTimeout(()=>process.exit(1),10000);timer.unref();server.close(()=>{db.close();clearTimeout(timer);process.exit(0);});}process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
+let closing=false;function shutdown(){if(closing)return;closing=true;const timer=setTimeout(()=>process.exit(1),10000);timer.unref();server.close(()=>{businessStore.close();db.close();clearTimeout(timer);process.exit(0);});}process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);

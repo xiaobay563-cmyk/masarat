@@ -1,5 +1,5 @@
 [Unit]
-Description=Schedule Masarat account snapshots every 15 minutes
+Description=Schedule Masarat database snapshots every 15 minutes
 [Timer]
 OnBootSec=5min
 OnUnitActiveSec=15min

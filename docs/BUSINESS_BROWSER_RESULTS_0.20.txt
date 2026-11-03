@@ -1,0 +1,1 @@
+PASS: preview does not book; confirmation persists on server; second independent browser session sees and cancels the booking; first session sees cancellation; no localStorage, JS errors or horizontal overflow at 390px. Synthetic fixture catalog only.

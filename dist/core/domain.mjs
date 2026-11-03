@@ -66,6 +66,7 @@ export function execute(input,actorId,command,clock=new Date().toISOString()){
  const orderParticipant=o=>check(participants(o).includes(a.id)||a.role==='admin','not-participant');
  let result;
  switch(command.type){
+ case 'identity.ageReview':{admin(a);const u=get(s,'users',p.id);check(a.id!==u.id,'self-approval');check(typeof p.adult==='boolean','invalid-option');u.adult=p.adult;u.ageReview={by:a.id,at:now,reference:text(p.evidenceReference,200)};result={id:u.id};break;}
  case 'provider.submit':{
    check(['provider','teacher','landlord','owner','driver'].includes(a.role),'provider-role-required');
    const documents=p.documents;check(Array.isArray(documents)&&documents.length>0&&documents.length<=12,'documents-required');

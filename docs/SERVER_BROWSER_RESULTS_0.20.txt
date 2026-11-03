@@ -1,0 +1,23 @@
+HTTP /api/me 401
+HTTP /api/login 200
+HTTP /api/me 200
+HTTP /api/admin/stats 403
+HTTP /api/admin/users 403
+HTTP /api/admin/ads 403
+HTTP /api/mfa/verify 200
+HTTP /api/me 200
+HTTP /api/admin/stats 200
+HTTP /api/admin/users 200
+HTTP /api/admin/ads 200
+HTTP /api/admin/ads 201
+HTTP /api/me 200
+HTTP /api/admin/stats 200
+HTTP /api/admin/users 200
+HTTP /api/admin/ads 200
+HTTP /api/me 200
+HTTP /api/admin/stats 200
+HTTP /api/admin/users 200
+HTTP /api/admin/ads 200
+HTTP /api/admin/users/36b22c7f38d3eb5faaade884 200
+HTTP /api/logout 200
+PASS: real server admin login, ad persistence after reload, account profile, logout, 390px layout, no JS errors. Docker/Caddy/TLS not exercised.

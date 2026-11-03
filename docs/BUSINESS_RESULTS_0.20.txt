@@ -1,0 +1,16 @@
+✔ TOTP matches RFC6238 SHA1 vectors and rejects malformed/expired codes (2.013037ms)
+✔ session enrollment starts with unverified age, preserves audit, rejects disabled identities and admin without MFA (11.961527ms)
+✔ two sessions see committed booking; stale write conflicts; retries deduplicate; views stay private (24.779267ms)
+✔ client cannot choose actor, register fake document, simulate payment or skip booking confirmation (6.819654ms)
+✔ HTTP sessions bind actors, admin needs replay-protected MFA, bookings persist and combined backup restores (731.293972ms)
+✔ deployment rejects placeholder origins and short credentials (1.941419ms)
+✔ account-server backup authenticates metadata and restores to a new file only (32.182657ms)
+✔ HTTP health, closed registration, restart persistence and graceful shutdown (462.797563ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 886.902105

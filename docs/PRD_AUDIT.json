@@ -1,5 +1,5 @@
 {
-  "version": "0.18.0-local",
+  "version": "0.20.0-staging",
   "date": "2026-11-03",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
@@ -14,16 +14,22 @@
       "id": "C01",
       "title": "الهوية والأدوار",
       "status": "partial",
-      "implemented": "خدمة هوية وOTP وصلاحيات وأدوار متعددة ومراجعة المزود",
-      "remaining": "ربط التسجيل والجلسة الموثوقة بالواجهات والمخزن؛ إرسال OTP الفعلي",
+      "implemented": "خدمة هوية وOTP وصلاحيات وأدوار متعددة ومراجعة المزود؛ ربط حساب جلسة الخادم بأوامر الأعمال دون actorId من العميل، وتسجيل مراجع عمر للأهلية ومصادقة TOTP للإدارة",
+      "remaining": "OTP الهاتف وإثبات الهوية والعمر الفعلي، استرداد الحساب وMFA، واستكمال ربط جميع الواجهات. الحساب الجديد غير مثبت البلوغ افتراضيًا",
       "evidence": [
         "server/identity.mjs",
         "server/application-service.mjs",
-        "dist/core/domain.mjs"
+        "dist/core/domain.mjs",
+        "server/business-api.mjs",
+        "server/server.mjs",
+        "server/totp.mjs",
+        "dist/server-bookings.mjs"
       ],
       "tests": [
         "tests/identity.test.mjs",
-        "tests/operations.test.mjs"
+        "tests/operations.test.mjs",
+        "tests/business-api.test.mjs",
+        "tests/business-http.test.mjs"
       ]
     },
     {
@@ -86,19 +92,23 @@
       "id": "C05",
       "title": "الطلبات والمراسلة",
       "status": "local",
-      "implemented": "سجل طلبات ومراسلة وحظر وبلاغات وتدقيق؛ قوالب ثابتة للقاصر تظهر لولي الأمر والمزود دون نص حر أو إثبات صعود تلقائي",
-      "remaining": "مزامنة الرسائل والإشعارات الخارجية وربط الحسابات الموثوقة",
+      "implemented": "سجل طلبات ومراسلة وحظر وبلاغات وتدقيق؛ قوالب ثابتة للقاصر تظهر لولي الأمر والمزود دون نص حر أو إثبات صعود تلقائي؛ API أعمال بجلسات موثوقة ومعاينة سعر وتأكيد وحفظ مشترك للطلبات، وصفحة حجوزات خادمية مستقلة مجربة بجلستين",
+      "remaining": "إكمال نقل الواجهة الأصلية والمراسلة والإشعارات والمرفقات إلى الخادم؛ لا ترحيل تلقائي لبيانات التجربة المحلية",
       "evidence": [
         "dist/core/domain.mjs",
         "dist/core/operations.mjs",
         "dist/core/care.mjs",
-        "dist/care-panel.mjs"
+        "dist/care-panel.mjs",
+        "server/business-api.mjs",
+        "dist/server-bookings.mjs"
       ],
       "tests": [
         "tests/domain.test.mjs",
         "tests/operations.test.mjs",
         "tests/care.test.mjs",
-        "tests/care-ui.test.mjs"
+        "tests/care-ui.test.mjs",
+        "tests/business-http.test.mjs",
+        "qa/server-bookings20.cjs"
       ]
     },
     {
@@ -622,33 +632,40 @@
       "id": "N05",
       "title": "الأمن",
       "status": "partial",
-      "implemented": "صلاحيات وعزل ملفات وتشفيرها وحدود طلبات وخدمة هوية وحد MFA غير مربوط",
-      "remaining": "HTTPS وتشفير البنية وفحص الملفات ومراجعة السجلات وتدقيق أمني مستقل وتطبيق MFA فعلي",
+      "implemented": "صلاحيات وعزل ملفات وتشفيرها وحدود طلبات وخدمة هوية وحد MFA غير مربوط؛ TOTP فعلي لواجهات إدارة الخادم، صلاحية محددة للجلسة ومنع إعادة استخدام الرمز؛ رفض هوية العميل والمحاكاة المالية في API",
+      "remaining": "اختبار TLS على VPS الحقيقي، فحص المرفقات وربطها، استرداد MFA وتدوير الأسرار، وتدقيق أمني مستقل",
       "evidence": [
         "server/identity.mjs",
         "server/application-service.mjs",
-        "server/document-vault.mjs"
+        "server/document-vault.mjs",
+        "server/totp.mjs",
+        "server/business-api.mjs"
       ],
       "tests": [
         "tests/identity.test.mjs",
-        "tests/integration-boundary.test.mjs"
+        "tests/integration-boundary.test.mjs",
+        "tests/business-api.test.mjs",
+        "tests/business-http.test.mjs"
       ]
     },
     {
       "id": "N06",
       "title": "التعافي",
       "status": "partial",
-      "implemented": "نسخ SQLite مشفرة ومصادق عليها مع جدولة محلية واحتفاظ واستعادة إلى وجهة جديدة؛ تمرين استعادة يطابق الحالة وسجل التدقيق",
-      "remaining": "نسخ متسق للهوية والملفات والبنية؛ نشر عامل النسخ ومراقبته وإثبات RPO 15 دقيقة وRTO ساعتين للنظام كاملًا",
+      "implemented": "نسخ SQLite مشفرة ومصادق عليها مع جدولة محلية واحتفاظ واستعادة إلى وجهة جديدة؛ تمرين استعادة يطابق الحالة وسجل التدقيق؛ خادم 0.20 يحفظ الحسابات والأعمال في قاعدة واحدة، ويختبر استعادتها من لقطة مشفرة واحدة",
+      "remaining": "نسخ المرفقات والبنية والتخزين خارج VPS، مراقبة الجدولة وتمرين تعافٍ على الخادم المستهدف؛ لا إثبات RPO/RTO إنتاجي",
       "evidence": [
         "server/recovery.mjs",
         "server/recovery-scheduler.mjs",
         "tools/recovery-worker.mjs",
-        "docs/RECOVERY_DRILL_0.17.json"
+        "docs/RECOVERY_DRILL_0.17.json",
+        "deploy/backup.mjs",
+        "deploy/backup.sh"
       ],
       "tests": [
         "tests/integration-boundary.test.mjs",
-        "tests/recovery-scheduler.test.mjs"
+        "tests/recovery-scheduler.test.mjs",
+        "tests/business-http.test.mjs"
       ]
     },
     {
