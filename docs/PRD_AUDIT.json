@@ -1,13 +1,13 @@
 {
-  "version": "0.24.0-staging",
-  "date": "2026-11-03",
+  "version": "0.25.0-staging",
+  "date": "2026-11-04",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
     "partial": 8,
-    "local": 28,
+    "local": 29,
     "deferred": 1,
-    "unverified": 3
+    "unverified": 2
   },
   "requirements": [
     {
@@ -610,8 +610,8 @@
       "id": "N01",
       "title": "زمن الاستجابة",
       "status": "unverified",
-      "implemented": "اختبارات وظيفية ومتصفح متاحة",
-      "remaining": "قياس p95 أقل من 3 ثوان على الجهاز والشبكة المحددين لم ينفذ",
+      "implemented": "قيس زمن قراءة الأعمال تحت دفعة 5000 جلسة محليًا: p95 بلغ 12.240 ثانية في اختبار loopback؛ لا يمثل قياس واجهة الهاتف",
+      "remaining": "هدف p95 أقل من 3 ثوان لم يتحقق تحت هذا الحمل؛ ما زال تحسين الاستجابة وقياس الجهاز والشبكة المستهدفين مطلوبًا",
       "evidence": [
         "qa/browser11.cjs"
       ],
@@ -631,13 +631,21 @@
     {
       "id": "N03",
       "title": "السعة",
-      "status": "unverified",
-      "implemented": "معاملات وسعة محلية ومنع تعارض",
-      "remaining": "اختبار 500 رحلة متزامنة و5000 جلسة لم ينفذ",
+      "status": "local",
+      "implemented": "اجتاز اختبار السعة التخطيطي محليًا وداخل صورة الخادم: 5000 جلسة مستخدم مختلفة مع 500 رحلة قيد التنفيذ؛ 5000 قراءة متزامنة ثم 500 تحديث موقع متزامن؛ نجاح 5500 عملية وحفظ المواقع كلها وعزل الطلبات وصحة سجل التدقيق. قيس الحمل ببيانات اصطناعية محددة، دون تسجيل دخول بكلمات المرور أو TLS",
+      "remaining": "اعتماد قدرة الاستضافة الفعلية يتطلب إعادة الاختبار عليها. الاختبار المنجز لا يثبت معدل تتبع مستدامًا أو إنشاء حجوزات متزامنة أو زمن الهاتف أو التوافر الإنتاجي؛ N01 وN02 مستقلان ولم يُغلقا",
       "evidence": [
-        "server/domain-store.mjs"
+        "benchmarks/capacity.mjs",
+        "benchmarks/README.md",
+        "docs/CAPACITY_ACCEPTANCE_0.25.json",
+        "docs/CAPACITY_CI_0.25.json",
+        "server/domain-store.mjs",
+        "server/business-api.mjs"
       ],
-      "tests": []
+      "tests": [
+        "tests/capacity-regression.test.mjs",
+        ".github/workflows/server-deployment.yml"
+      ]
     },
     {
       "id": "N04",

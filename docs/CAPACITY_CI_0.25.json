@@ -1,0 +1,44 @@
+{
+  "run": 41739196502,
+  "commit": "95ed5ec0e38f67e1761dca4b9a6f81e57b691573",
+  "date": "2026-11-03T23:27:37.405Z",
+  "workload": "Concurrent authenticated GET /api/business with 500 in-progress trip fixtures; no simulated payment, no production load",
+  "users": 5000,
+  "trips": 500,
+  "peakOutstandingRequests": 5000,
+  "peakReadRequests": 5000,
+  "peakTrackingRequests": 500,
+  "readRequests": 5000,
+  "trackingRequests": 500,
+  "requests": 5500,
+  "passed": 5500,
+  "errors": [],
+  "trackingElapsedMs": 10077,
+  "updatedTrips": 500,
+  "elapsedMs": 21008,
+  "requestsPerSecond": 238,
+  "latencyMs": {
+    "p50": 8498,
+    "p95": 19618,
+    "p99": 20489
+  },
+  "persistedTrips": 500,
+  "auditValid": true,
+  "auditEvents": 500,
+  "revision": 500,
+  "serverPeakRssBytes": 349519872,
+  "environment": {
+    "node": "v24.22.2",
+    "platform": "linux",
+    "kernel": "7.0.0-1017-azure",
+    "cpus": 2,
+    "cpu": "AMD EPYC 7763 64-Core Processor",
+    "memoryBytes": 8317935616,
+    "network": "loopback; no TLS"
+  },
+  "limits": [
+    "Synthetic authenticated read burst plus a concurrent tracking batch; fixtures bypass login password hashing.",
+    "Includes one concurrent position update per trip; not a sustained GPS stream or simultaneous booking-creation test.",
+    "Does not establish mobile latency, TLS performance or production availability."
+  ]
+}
