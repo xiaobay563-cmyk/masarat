@@ -1,4 +1,5 @@
 import {setImmediate as yieldToIO} from 'node:timers/promises';
+import {MfaRotation} from './mfa-rotation.mjs';
 import {AccountSecurity} from './account-security.mjs';
 import {DocumentVault} from './document-vault.mjs';
 import {ServerDocuments} from './server-documents.mjs';
@@ -28,6 +29,7 @@ CREATE TABLE IF NOT EXISTS mfa_grants(token TEXT PRIMARY KEY,expires INTEGER NOT
 CREATE TABLE IF NOT EXISTS mfa_replays(user_id TEXT NOT NULL,counter INTEGER NOT NULL,PRIMARY KEY(user_id,counter));
 `);
 const accountSecurity=new AccountSecurity(db);
+const mfaRotation=new MfaRotation(db,{key:process.env.VAULT_KEY?Buffer.from(process.env.VAULT_KEY,'base64'):undefined,bootstrap:process.env.ADMIN_TOTP_SECRET});
 const businessStore=new DomainStore(database),businessAPI=new BusinessAPI(businessStore);
 if(businessStore.snapshot().mode==='demo')throw Error('Refusing to serve a local demo database as shared business data');
 let vault=null,documents=null;
@@ -71,11 +73,15 @@ if(p.startsWith('/api/')){
  if(p.startsWith('/api/account/')){
   const token=sessionHash(req),assured=!!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(token,Date.now());
   if(u.role==='admin'&&!assured)return send(res,403,{error:'mfa-required'});
-  if(p==='/api/account/security'&&req.method==='GET')return send(res,200,{role:u.role,sessions:db.prepare('SELECT token,expires FROM sessions WHERE user_id=? AND expires>?').all(u.id,Date.now()).map(s=>({current:s.token===token,expires:s.expires})),recoveryCodesRemaining:u.role==='admin'?accountSecurity.remaining(u.id):null});
+  if(p==='/api/account/security'&&req.method==='GET')return send(res,200,{role:u.role,sessions:db.prepare('SELECT token,expires FROM sessions WHERE user_id=? AND expires>?').all(u.id,Date.now()).map(s=>({current:s.token===token,expires:s.expires})),recoveryCodesRemaining:u.role==='admin'?accountSecurity.remaining(u.id):null,mfaRotation:u.role==='admin'?mfaRotation.status(u.id):null});
   if(req.method!=='POST')return send(res,404,{error:'not-found'});
   const b=JSON.parse((await raw(req)).toString()),stored=db.prepare('SELECT password FROM users WHERE id=?').get(u.id).password;
   const limitKey='security:'+u.id,limit=limits.get(limitKey)||{n:0,until:Date.now()+300000};if(limit.until<Date.now()){limit.n=0;limit.until=Date.now()+300000;}limits.set(limitKey,limit);if(++limit.n>5)return send(res,429,{error:'try-later'});
   if(typeof b.password!=='string'||b.password.length>256||!verify(b.password,stored))return send(res,403,{error:'password-invalid'});
+  if(['/api/account/mfa-begin','/api/account/mfa-confirm','/api/account/mfa-cancel'].includes(p)){
+   if(u.role!=='admin')return send(res,403,{error:'admin-required'});
+   try{const result=p.endsWith('mfa-begin')?mfaRotation.begin(u.id):p.endsWith('mfa-cancel')?mfaRotation.cancel(u.id):mfaRotation.confirm(u.id,{id:b.id,code:b.code,session:token});event(u.id,p.endsWith('mfa-confirm')?'mfa-key-rotated':p.endsWith('mfa-begin')?'mfa-rotation-started':'mfa-rotation-cancelled');return send(res,200,result);}catch(e){return send(res,e.message==='mfa-rotation-not-configured'?503:400,{error:e.message});}
+  }
   if(p==='/api/account/recovery-codes'){if(u.role!=='admin')return send(res,403,{error:'admin-required'});const codes=accountSecurity.rotate(u.id);event(u.id,'recovery-codes-rotated');return send(res,200,{codes});}
   if(p==='/api/account/revoke-others'){const revoked=accountSecurity.revokeOthers(u.id,token);event(u.id,'other-sessions-revoked');return send(res,200,{revoked});}
   if(p==='/api/account/password'){
@@ -85,9 +91,9 @@ if(p.startsWith('/api/')){
   return send(res,404,{error:'not-found'});
  }
  if(p==='/api/mfa/verify'&&req.method==='POST'){
-  if(u.role!=='admin')return send(res,403,{error:'admin-required'});if(!process.env.ADMIN_TOTP_SECRET)return send(res,503,{error:'mfa-not-configured'});
+  if(u.role!=='admin')return send(res,403,{error:'admin-required'});let activeSecret;try{activeSecret=mfaRotation.active(u.id);}catch{return send(res,503,{error:'mfa-seed-unavailable'});}if(!activeSecret)return send(res,503,{error:'mfa-not-configured'});
   const key='mfa:'+u.id,entry=limits.get(key)||{n:0,until:Date.now()+300000};if(entry.until<Date.now()){entry.n=0;entry.until=Date.now()+300000;}limits.set(key,entry);if(++entry.n>5)return send(res,429,{error:'try-later'});
-  const body=JSON.parse((await raw(req)).toString()),counter=verifyTotp(process.env.ADMIN_TOTP_SECRET,body.code);if(counter===null)return send(res,403,{error:'mfa-invalid'});
+  const body=JSON.parse((await raw(req)).toString()),counter=verifyTotp(activeSecret,body.code);if(counter===null)return send(res,403,{error:'mfa-invalid'});
   const saved=db.prepare('INSERT OR IGNORE INTO mfa_replays VALUES(?,?)').run(u.id,counter);if(saved.changes!==1)return send(res,403,{error:'mfa-replayed'});db.prepare('INSERT OR REPLACE INTO mfa_grants VALUES(?,?)').run(sessionHash(req),Date.now()+600000);event(u.id,'mfa-verified');return send(res,200,{verified:true,expiresInSeconds:600});
  }
  if(p==='/api/business/documents'||p.startsWith('/api/business/documents/')){
