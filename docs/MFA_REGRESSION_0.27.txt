@@ -1,0 +1,14 @@
+✔ HTTP rotation requires MFA, password and same origin; retires bootstrap and survives restart (758.954155ms)
+✔ rotation encrypts seeds, confirms possession, revokes other sessions and old recovery codes atomically (21.563945ms)
+✔ expired, cancelled and replaced setup cannot change the active seed; attempt count survives service restart (2.279206ms)
+✔ transaction failure leaves seed, pending setup, sessions and recovery codes unchanged (2.137956ms)
+✔ encrypted seeds cannot be transplanted between accounts (2.87188ms)
+✔ setup UI hides seed when switching apps but preserves confirmation, handles errors and clears successful setup (152.937575ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 943.992094
