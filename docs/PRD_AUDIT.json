@@ -1,13 +1,13 @@
 {
-  "version": "0.25.0-staging",
+  "version": "0.26.0-staging",
   "date": "2026-11-04",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
   "counts": {
-    "partial": 8,
+    "partial": 9,
     "local": 29,
     "deferred": 1,
-    "unverified": 2
+    "unverified": 1
   },
   "requirements": [
     {
@@ -609,13 +609,21 @@
     {
       "id": "N01",
       "title": "زمن الاستجابة",
-      "status": "unverified",
-      "implemented": "قيس زمن قراءة الأعمال تحت دفعة 5000 جلسة محليًا: p95 بلغ 12.240 ثانية في اختبار loopback؛ لا يمثل قياس واجهة الهاتف",
-      "remaining": "هدف p95 أقل من 3 ثوان لم يتحقق تحت هذا الحمل؛ ما زال تحسين الاستجابة وقياس الجهاز والشبكة المستهدفين مطلوبًا",
+      "status": "partial",
+      "implemented": "تحسين فهرس المستخدمين حسب إصدار قاعدة البيانات وتنظيف حدود الطلبات ونسخ الطلبات المعدلة فقط؛ p95 للقراءة المحلية 2.618 ثانية في دفعة 5000 جلسة، ونجحت 500 تحديثات موقع؛ القياس loopback بلا TLS؛ وفي CI بلغ p95 مقدار 4.810 ثانية مع نجاح العمليات الـ5500",
+      "remaining": "p95 في CI لا يزال أعلى من 3 ثوان؛ تحسينه وقياس واجهة الهاتف والجهاز والشبكة ونطاق القبول المعتمد",
       "evidence": [
-        "qa/browser11.cjs"
+        "server/domain-store.mjs",
+        "server/business-api.mjs",
+        "dist/core/domain.mjs",
+        "benchmarks/capacity.mjs",
+        "docs/CAPACITY_ACCEPTANCE_0.26.json",
+        "docs/CAPACITY_CI_0.26.json"
       ],
-      "tests": []
+      "tests": [
+        "tests/performance-isolation.test.mjs",
+        "tests/capacity-regression.test.mjs"
+      ]
     },
     {
       "id": "N02",
