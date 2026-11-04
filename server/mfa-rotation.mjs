@@ -10,6 +10,7 @@ export class MfaRotation {
   this.db=db;this.key=key;this.bootstrap=bootstrap;this.clock=clock;
   db.exec(`CREATE TABLE IF NOT EXISTS mfa_seeds(user_id TEXT PRIMARY KEY,sealed TEXT NOT NULL,changed INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS mfa_pending(user_id TEXT PRIMARY KEY,id TEXT NOT NULL,sealed TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL);`);
+  if(!db.prepare('PRAGMA table_info(mfa_seeds)').all().some(c=>c.name==='rotation_id'))db.exec('ALTER TABLE mfa_seeds ADD COLUMN rotation_id TEXT');
  }
  seal(user,value){if(!this.key)throw Error('mfa-rotation-not-configured');const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',this.key,iv);cipher.setAAD(Buffer.from('masarat-mfa-v1:'+user));const encrypted=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return Buffer.concat([iv,cipher.getAuthTag(),encrypted]).toString('base64');}
  open(user,value){if(!this.key)throw Error('mfa-rotation-not-configured');try{const bytes=Buffer.from(value,'base64'),cipher=createDecipheriv('aes-256-gcm',this.key,bytes.subarray(0,12));cipher.setAAD(Buffer.from('masarat-mfa-v1:'+user));cipher.setAuthTag(bytes.subarray(12,28));return Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString('utf8');}catch{throw Error('mfa-seed-unavailable');}}
@@ -19,13 +20,17 @@ export class MfaRotation {
  cancel(user){this.db.prepare('DELETE FROM mfa_pending WHERE user_id=?').run(user);return {cancelled:true};}
  confirm(user,{id,code,session}){
   this.db.exec('BEGIN IMMEDIATE');try{
-   const row=this.db.prepare('SELECT * FROM mfa_pending WHERE user_id=?').get(user),now=this.clock();
+   const now=this.clock();
+   if(!this.db.prepare('SELECT token FROM sessions WHERE token=? AND user_id=? AND expires>?').get(session,user,now))throw Error('login-required');
+   const completed=this.db.prepare('SELECT rotation_id FROM mfa_seeds WHERE user_id=?').get(user);
+   if(typeof id==='string'&&completed?.rotation_id===id){this.db.exec('COMMIT');return {rotated:true,replayed:true,revoked:0,recoveryCodesInvalidated:true};}
+   const row=this.db.prepare('SELECT * FROM mfa_pending WHERE user_id=?').get(user);
    if(!row||row.id!==id||row.expires<=now)throw Error('mfa-rotation-expired');
    if(row.attempts>=5)throw Error('mfa-rotation-limited');
    const counter=verifyTotp(this.open(user,row.sealed),code,now);
    if(counter===null){this.db.prepare('UPDATE mfa_pending SET attempts=attempts+1 WHERE user_id=?').run(user);this.db.exec('COMMIT');throw Error('mfa-invalid');}
    if(!this.db.prepare('SELECT token FROM sessions WHERE token=? AND user_id=? AND expires>?').get(session,user,now))throw Error('login-required');
-   this.db.prepare('INSERT OR REPLACE INTO mfa_seeds VALUES(?,?,?)').run(user,row.sealed,now);
+   this.db.prepare('INSERT OR REPLACE INTO mfa_seeds(user_id,sealed,changed,rotation_id) VALUES(?,?,?,?)').run(user,row.sealed,now,id);
    this.db.prepare('DELETE FROM mfa_pending WHERE user_id=?').run(user);
    this.db.prepare('DELETE FROM recovery_codes WHERE user_id=?').run(user);
    this.db.prepare('DELETE FROM mfa_replays WHERE user_id=?').run(user);
