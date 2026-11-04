@@ -1,4 +1,6 @@
 import {setImmediate as yieldToIO} from 'node:timers/promises';
+import {AccountRecovery} from './account-recovery.mjs';
+import {smtpMailer} from './smtp.mjs';
 import {MfaRotation} from './mfa-rotation.mjs';
 import {AccountSecurity} from './account-security.mjs';
 import {DocumentVault} from './document-vault.mjs';
@@ -30,6 +32,13 @@ CREATE TABLE IF NOT EXISTS mfa_replays(user_id TEXT NOT NULL,counter INTEGER NOT
 `);
 const accountSecurity=new AccountSecurity(db);
 const mfaRotation=new MfaRotation(db,{key:process.env.VAULT_KEY?Buffer.from(process.env.VAULT_KEY,'base64'):undefined,bootstrap:process.env.ADMIN_TOTP_SECRET});
+const recoveryEnabled=process.env.ENABLE_ACCOUNT_EMAIL==='true';
+const accountRecovery=new AccountRecovery(db,{enabled:recoveryEnabled,key:process.env.VAULT_KEY?Buffer.from(process.env.VAULT_KEY,'base64'):undefined,origin});
+let mailBusy=false;
+if(recoveryEnabled){
+ const deliverMail=smtpMailer({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||465),user:process.env.SMTP_USER,password:process.env.SMTP_PASSWORD,from:process.env.SMTP_FROM});
+ setInterval(async()=>{if(mailBusy)return;mailBusy=true;try{await accountRecovery.deliver(deliverMail);}catch{console.error('account-mail-worker-failed');}finally{mailBusy=false;}},5000).unref();
+}
 const businessStore=new DomainStore(database),businessAPI=new BusinessAPI(businessStore);
 if(businessStore.snapshot().mode==='demo')throw Error('Refusing to serve a local demo database as shared business data');
 let vault=null,documents=null;
@@ -65,19 +74,26 @@ if(p.startsWith('/api/')){
  if(p==='/api/register'){if(process.env.ENABLE_REGISTRATION!=='true')return send(res,503,{error:'registration-disabled'});if(b.password.length<12||typeof b.name!=='string'||b.name.length<2||b.name.length>80||!['student','teacher','parent','driver','owner','landlord','provider'].includes(b.role))return send(res,400,{error:'invalid-input'});try{db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').run(randomBytes(12).toString('hex'),b.name,b.email,password(b.password),b.role,now())}catch{return send(res,409,{error:'account-unavailable'})}}
  const u=db.prepare('SELECT * FROM users WHERE email=?').get(b.email);if(!u||!verify(b.password,u.password))return send(res,401,{error:'invalid-credentials'});const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token),u.id,Date.now()+8*3600000);res.setHeader('Set-Cookie',`masarat_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${origin.startsWith('https:')?'; Secure':''}`);event(u.id,'login');return send(res,200,{user:{id:u.id,name:u.name,role:u.role}});
  }
+ if(['/api/password/request','/api/password/reset'].includes(p)&&req.method==='POST'){
+  const b=JSON.parse((await raw(req)).toString());try{const result=p.endsWith('/request')?accountRecovery.requestReset(b.email,req.socket.remoteAddress):accountRecovery.reset(b.token,b.newPassword,password,req.socket.remoteAddress);return send(res,p.endsWith('/request')?202:200,result);}catch(e){return send(res,e.message==='recovery-not-configured'?503:e.message==='try-later'?429:400,{error:['recovery-not-configured','try-later','invalid-email','new-password-invalid','link-invalid'].includes(e.message)?e.message:'recovery-failed'});}
+ }
  const u=user(req);if(!u)return send(res,401,{error:'login-required'});
  if(p==='/api/mfa/recovery'&&req.method==='POST'){
   if(u.role!=='admin')return send(res,403,{error:'admin-required'});
   const body=JSON.parse((await raw(req)).toString());try{const result=accountSecurity.redeem(u.id,body.code,sessionHash(req));event(u.id,'mfa-recovered');return send(res,200,result);}catch(e){event(u.id,'mfa-recovery-failed');return send(res,e.message==='recovery-rate-limited'?429:403,{error:e.message==='recovery-rate-limited'?e.message:'recovery-invalid'});}
  }
+ if(p==='/api/email/verify'&&req.method==='POST'){
+  const b=JSON.parse((await raw(req)).toString());try{return send(res,200,accountRecovery.verifyEmail(u.id,b.token));}catch{return send(res,400,{error:'link-invalid'});}
+ }
  if(p.startsWith('/api/account/')){
   const token=sessionHash(req),assured=!!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(token,Date.now());
   if(u.role==='admin'&&!assured)return send(res,403,{error:'mfa-required'});
-  if(p==='/api/account/security'&&req.method==='GET')return send(res,200,{role:u.role,sessions:db.prepare('SELECT token,expires FROM sessions WHERE user_id=? AND expires>?').all(u.id,Date.now()).map(s=>({current:s.token===token,expires:s.expires})),recoveryCodesRemaining:u.role==='admin'?accountSecurity.remaining(u.id):null,mfaRotation:u.role==='admin'?mfaRotation.status(u.id):null});
+  if(p==='/api/account/security'&&req.method==='GET')return send(res,200,{role:u.role,sessions:db.prepare('SELECT token,expires FROM sessions WHERE user_id=? AND expires>?').all(u.id,Date.now()).map(s=>({current:s.token===token,expires:s.expires})),recoveryCodesRemaining:u.role==='admin'?accountSecurity.remaining(u.id):null,mfaRotation:u.role==='admin'?mfaRotation.status(u.id):null,emailRecovery:accountRecovery.status(u.id)});
   if(req.method!=='POST')return send(res,404,{error:'not-found'});
   const b=JSON.parse((await raw(req)).toString()),stored=db.prepare('SELECT password FROM users WHERE id=?').get(u.id).password;
   const limitKey='security:'+u.id,limit=limits.get(limitKey)||{n:0,until:Date.now()+300000};if(limit.until<Date.now()){limit.n=0;limit.until=Date.now()+300000;}limits.set(limitKey,limit);if(++limit.n>5)return send(res,429,{error:'try-later'});
   if(typeof b.password!=='string'||b.password.length>256||!verify(b.password,stored))return send(res,403,{error:'password-invalid'});
+  if(p==='/api/account/email-verification'){try{const result=accountRecovery.requestVerification(u.id);event(u.id,'email-verification-requested');return send(res,202,result);}catch(e){return send(res,e.message==='recovery-not-configured'?503:e.message==='try-later'?429:400,{error:e.message});}}
   if(['/api/account/mfa-begin','/api/account/mfa-confirm','/api/account/mfa-cancel'].includes(p)){
    if(u.role!=='admin')return send(res,403,{error:'admin-required'});
    try{const result=p.endsWith('mfa-begin')?mfaRotation.begin(u.id):p.endsWith('mfa-cancel')?mfaRotation.cancel(u.id):mfaRotation.confirm(u.id,{id:b.id,code:b.code,session:token});event(u.id,p.endsWith('mfa-confirm')?'mfa-key-rotated':p.endsWith('mfa-begin')?'mfa-rotation-started':'mfa-rotation-cancelled');return send(res,200,result);}catch(e){return send(res,e.message==='mfa-rotation-not-configured'?503:400,{error:e.message});}
@@ -86,7 +102,7 @@ if(p.startsWith('/api/')){
   if(p==='/api/account/revoke-others'){const revoked=accountSecurity.revokeOthers(u.id,token);event(u.id,'other-sessions-revoked');return send(res,200,{revoked});}
   if(p==='/api/account/password'){
    if(typeof b.newPassword!=='string'||b.newPassword.length<14||b.newPassword.length>256||b.newPassword===b.password)return send(res,400,{error:'new-password-invalid'});
-   const next=password(b.newPassword);db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password=? WHERE id=?').run(next,u.id);db.prepare('DELETE FROM mfa_grants WHERE token IN (SELECT token FROM sessions WHERE user_id=?)').run(u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);event(u.id,'password-changed');db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}res.setHeader('Set-Cookie','masarat_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{loginRequired:true});
+   const next=password(b.newPassword);db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password=? WHERE id=?').run(next,u.id);db.prepare('DELETE FROM mfa_grants WHERE token IN (SELECT token FROM sessions WHERE user_id=?)').run(u.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(u.id);accountRecovery.invalidate(u.id);event(u.id,'password-changed');db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}res.setHeader('Set-Cookie','masarat_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0');return send(res,200,{loginRequired:true});
   }
   return send(res,404,{error:'not-found'});
  }
@@ -117,6 +133,7 @@ if(p.startsWith('/api/')){
  if(p==='/api/consent'&&req.method==='POST'){const b=JSON.parse((await raw(req)).toString()),adult=b.adult===true,marketing=adult&&b.marketing===true;db.prepare('INSERT OR REPLACE INTO consents VALUES(?,?,?,?,?,?)').run(u.id,+adult,+(b.analytics===true),+marketing,+(marketing&&b.whatsapp===true),now());event(u.id,'consent-updated');return send(res,200,{ok:true})}
  if(p==='/api/export'&&req.method==='GET'){event(u.id,'data-export');return send(res,200,{user:u,consent:db.prepare('SELECT * FROM consents WHERE user_id=?').get(u.id),activity:db.prepare('SELECT action,at FROM activity WHERE user_id=?').all(u.id)})}
  if(p.startsWith('/api/admin/')){if(u.role!=='admin')return send(res,403,{error:'admin-required'});if(!db.prepare('SELECT token FROM mfa_grants WHERE token=? AND expires>?').get(sessionHash(req),Date.now()))return send(res,403,{error:'mfa-required'});
+ if(p==='/api/admin/mail-health'&&req.method==='GET')return send(res,200,accountRecovery.health());
  if(p==='/api/admin/stats'&&req.method==='GET')return send(res,200,{users:db.prepare('SELECT COUNT(*) n FROM users').get().n,activity:db.prepare('SELECT COUNT(*) n FROM activity').get().n,ads:db.prepare('SELECT COUNT(*) n FROM ads').get().n,marketing:db.prepare('SELECT COUNT(*) n FROM consents WHERE marketing=1').get().n});
  if(p==='/api/admin/users'&&req.method==='GET'){event(u.id,'admin-users-view');return send(res,200,{users:db.prepare('SELECT id,name,role,created FROM users ORDER BY created DESC LIMIT 200').all()})}
  if(p.startsWith('/api/admin/users/')&&req.method==='GET'){const id=decodeURIComponent(p.split('/').at(-1)),target=db.prepare('SELECT id,name,email,role,created FROM users WHERE id=?').get(id);if(!target)return send(res,404,{error:'not-found'});event(u.id,'admin-profile-view:'+id);return send(res,200,{user:target,activity:db.prepare('SELECT action,at FROM activity WHERE user_id=? ORDER BY id DESC LIMIT 200').all(id),consent:db.prepare('SELECT * FROM consents WHERE user_id=?').get(id)})}
