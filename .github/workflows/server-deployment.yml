@@ -1,7 +1,7 @@
 name: Server deployment checks
 on:
   push:
-    paths: ['server/**', 'deploy/**', 'dist/server-*', 'tests/deployment.test.mjs', 'tests/business*', 'tests/capacity-regression.test.mjs', 'tests/performance-isolation.test.mjs', 'tests/mfa-*', 'tests/account-recovery*', 'tests/payment-*', 'tests/smtp.test.mjs', 'tests/fixtures/smtp/**', 'dist/core/**', 'benchmarks/**', '.dockerignore', '.github/workflows/server-deployment.yml']
+    paths: ['server/**', 'deploy/**', 'dist/server-*', 'tests/deployment.test.mjs', 'tests/business*', 'tests/capacity-regression.test.mjs', 'tests/performance-isolation.test.mjs', 'tests/mfa-*', 'tests/account-recovery*', 'tests/payment-*', 'tests/fixtures/payment-worker.mjs', 'tests/smtp.test.mjs', 'tests/fixtures/smtp/**', 'dist/core/**', 'benchmarks/**', '.dockerignore', '.github/workflows/server-deployment.yml']
   workflow_dispatch:
 permissions:
   contents: read
