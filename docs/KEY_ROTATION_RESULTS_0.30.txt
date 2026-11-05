@@ -1,0 +1,14 @@
+✔ rotation preserves document bytes, active and pending seeds, queued mail, business data and audit (44.426513ms)
+✔ secret-only backups reject a wrong vault key even when no documents exist (30.270376ms)
+✔ backup and restore after rotation require the new key and retain all encrypted fields (64.140394ms)
+✔ failure while updating a staged database removes the staging copy and leaves original untouched (35.11623ms)
+✔ offline confirmation, distinct keys, new destination and outside-source paths are mandatory (28.097289ms)
+✔ corrupted encrypted seed or document refuses rotation without publishing partial output (61.649822ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 373.993884
