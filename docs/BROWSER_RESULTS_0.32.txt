@@ -1,0 +1,1 @@
+PASS: mobile RTL/LTR, no horizontal overflow, password input preservation, successful reset, no token in URL, no reset form resurrection or browser errors.

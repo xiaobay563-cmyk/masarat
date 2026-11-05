@@ -1,5 +1,5 @@
 {
-  "version": "0.31.0-staging",
+  "version": "0.32.0-staging",
   "date": "2026-11-05",
   "source": "PRD_SOURCE_AR.docx / Masarat_PRD_AR.pdf v1.0",
   "scope": "40 coded requirements; local behavior is not production acceptance",
@@ -762,14 +762,20 @@
       "id": "N07",
       "title": "التوطين",
       "status": "partial",
-      "implemented": "عربية وRTL وتوقيت عُمان وتسعير بالبيسة والتحقق من رقم الهاتف في الهوية",
-      "remaining": "واجهة إنجليزية شاملة وتدقيق الرسائل والتواريخ وعدم افتراض الإجازات",
+      "implemented": "عربية وRTL وتوقيت عُمان وتسعير بالبيسة والتحقق من رقم الهاتف في الهوية؛ ترجمة صفحات الحساب والإدارة والأمان والاستعادة والطلبات والمستندات والتواصل الخادمية إلى الإنجليزية، وتبديل RTL/LTR دون فقد المدخلات مع بقاء قيم البيانات وأسماء المستخدمين ورسائلهم، وترجمة حقول نماذج الخدمات وتنسيق تواريخ العرض بتوقيت عُمان",
+      "remaining": "استكمال الإنجليزية في الواجهة المحلية الأصلية ولوحات التشغيل ومحتوى البريد والرسائل الخادمية التفصيلية؛ تدقيق شامل للتواريخ والجداول وعدم افتراض الإجازات وقبول الأجهزة الفعلية",
       "evidence": [
         "dist/workflows.mjs",
-        "server/identity.mjs"
+        "server/identity.mjs",
+        "dist/server-locale.mjs",
+        "dist/server-translations.mjs",
+        "dist/server-bookings.mjs",
+        "dist/server-recovery.mjs"
       ],
       "tests": [
-        "tests/identity.test.mjs"
+        "tests/identity.test.mjs",
+        "tests/server-locale.test.mjs",
+        "qa/browser32.cjs"
       ]
     }
   ]

@@ -1,0 +1,25 @@
+▶ all six server pages render in English and switch to Arabic without navigation
+  ✔ server-console (125.200026ms)
+  ✔ server-security (32.834266ms)
+  ✔ server-recovery (19.690985ms)
+  ✔ server-bookings (18.909098ms)
+  ✔ server-documents (26.348194ms)
+  ✔ server-inbox (21.110782ms)
+✔ all six server pages render in English and switch to Arabic without navigation (245.768943ms)
+✔ reset language switching preserves token and unsent passwords without leaking them (28.878262ms)
+✔ booking fields translate labels but preserve enum values and user content (38.038738ms)
+✔ inbox does not translate message content and keeps unsent drafts on language switch (24.868752ms)
+✔ document language switching retains the original file input (19.279826ms)
+✔ catalog covers every specialized service field and preserves Oman dates (19.547319ms)
+✔ language works when preference storage is unavailable and cannot switch mid-request (9.293237ms)
+✔ admin advertisements keep Arabic path values while showing English labels (24.747786ms)
+✔ administrator security controls and recovery errors use the selected language (37.832944ms)
+✔ all catalog booking forms have translated copy and unchanged option values (132.647064ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1134.616306
