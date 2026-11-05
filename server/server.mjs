@@ -1,4 +1,5 @@
 import {setImmediate as yieldToIO} from 'node:timers/promises';
+import {AuthThrottle} from './auth-throttle.mjs';
 import {AccountRecovery} from './account-recovery.mjs';
 import {smtpMailer} from './smtp.mjs';
 import {MfaRotation} from './mfa-rotation.mjs';
@@ -49,10 +50,11 @@ function password(s,salt=randomBytes(16).toString('hex')){return salt+':'+scrypt
 function verify(s,stored){const [salt]=stored.split(':');return timingSafeEqual(Buffer.from(password(s,salt)),Buffer.from(stored))}
 function event(id,action){db.prepare('INSERT INTO activity(user_id,action,at) VALUES(?,?,?)').run(id,action,now())}
 if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD){if(process.env.ADMIN_PASSWORD.length<14)throw Error('ADMIN_PASSWORD must be at least 14 characters');db.prepare('INSERT OR IGNORE INTO users VALUES(?,?,?,?,?,?)').run(randomBytes(12).toString('hex'), 'مدير المنصة',process.env.ADMIN_EMAIL.toLowerCase(),password(process.env.ADMIN_PASSWORD),'admin',now())}
-const limits=new Map();
+const authThrottle=new AuthThrottle(db);
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
 async function raw(req,maxBytes=65536){let parts=[],size=0;for await(const c of req){size+=c.length;if(size>maxBytes)throw Error('body-too-large');parts.push(c)}return Buffer.concat(parts)}
-function user(req){const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('masarat_session='))?.slice(16);if(!token)return null;return db.prepare('SELECT users.id,name,email,role,created FROM sessions JOIN users ON users.id=sessions.user_id WHERE token=? AND expires>?').get(hash(token),Date.now())}
+function disabledAccount(id){if(!businessStore.actor(id)?.disabled)return false;db.exec('BEGIN IMMEDIATE');try{db.prepare('DELETE FROM mfa_grants WHERE token IN (SELECT token FROM sessions WHERE user_id=?)').run(id);const revoked=db.prepare('DELETE FROM sessions WHERE user_id=?').run(id).changes;if(revoked)event(id,'disabled-sessions-revoked');db.exec('COMMIT');return true;}catch(e){db.exec('ROLLBACK');throw e;}}
+function user(req){const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('masarat_session='))?.slice(16);if(!token)return null;const identity=db.prepare('SELECT users.id,name,email,role,created FROM sessions JOIN users ON users.id=sessions.user_id WHERE token=? AND expires>?').get(hash(token),Date.now());return identity&&!disabledAccount(identity.id)?identity:null;}
 const server=http.createServer(async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');try{const url=new URL(req.url,origin),p=url.pathname;
 if(p==='/healthz'&&req.method==='GET'){db.prepare('SELECT 1').get();return send(res,200,{status:'ok',mode:process.env.DEPLOYMENT_MODE||'development',businessSync:'api-only'});}
 if(p==='/api/whatsapp/webhook'){
@@ -69,10 +71,10 @@ if(p.startsWith('/api/')){
  await yieldToIO();
  const mutating=!['GET','HEAD'].includes(req.method);if(mutating&&req.headers.origin!==origin)return send(res,403,{error:'origin'});
  if(['/api/login','/api/register'].includes(p)&&req.method==='POST'){
- const key=req.socket.remoteAddress,entry=limits.get(key)||{n:0,until:Date.now()+600000};if(entry.until<Date.now()){entry.n=0;entry.until=Date.now()+600000}limits.set(key,entry);if(++entry.n>15)return send(res,429,{error:'try-later'});
+ if(!authThrottle.take('login',req.socket.remoteAddress||'unknown',15,600000))return send(res,429,{error:'try-later'});
  const b=JSON.parse((await raw(req)).toString());if(typeof b.email!=='string'||!/^\S+@\S+\.\S+$/.test(b.email)||typeof b.password!=='string'||b.password.length>256)return send(res,400,{error:'invalid-input'});b.email=b.email.toLowerCase().trim();
  if(p==='/api/register'){if(process.env.ENABLE_REGISTRATION!=='true')return send(res,503,{error:'registration-disabled'});if(b.password.length<12||typeof b.name!=='string'||b.name.length<2||b.name.length>80||!['student','teacher','parent','driver','owner','landlord','provider'].includes(b.role))return send(res,400,{error:'invalid-input'});try{db.prepare('INSERT INTO users VALUES(?,?,?,?,?,?)').run(randomBytes(12).toString('hex'),b.name,b.email,password(b.password),b.role,now())}catch{return send(res,409,{error:'account-unavailable'})}}
- const u=db.prepare('SELECT * FROM users WHERE email=?').get(b.email);if(!u||!verify(b.password,u.password))return send(res,401,{error:'invalid-credentials'});const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token),u.id,Date.now()+8*3600000);res.setHeader('Set-Cookie',`masarat_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${origin.startsWith('https:')?'; Secure':''}`);event(u.id,'login');return send(res,200,{user:{id:u.id,name:u.name,role:u.role}});
+ const u=db.prepare('SELECT * FROM users WHERE email=?').get(b.email);if(!u||disabledAccount(u.id)||!verify(b.password,u.password))return send(res,401,{error:'invalid-credentials'});const token=randomBytes(32).toString('hex');db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token),u.id,Date.now()+8*3600000);res.setHeader('Set-Cookie',`masarat_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800${origin.startsWith('https:')?'; Secure':''}`);event(u.id,'login');return send(res,200,{user:{id:u.id,name:u.name,role:u.role}});
  }
  if(['/api/password/request','/api/password/reset'].includes(p)&&req.method==='POST'){
   const b=JSON.parse((await raw(req)).toString());try{const result=p.endsWith('/request')?accountRecovery.requestReset(b.email,req.socket.remoteAddress):accountRecovery.reset(b.token,b.newPassword,password,req.socket.remoteAddress);return send(res,p.endsWith('/request')?202:200,result);}catch(e){return send(res,e.message==='recovery-not-configured'?503:e.message==='try-later'?429:400,{error:['recovery-not-configured','try-later','invalid-email','new-password-invalid','link-invalid'].includes(e.message)?e.message:'recovery-failed'});}
@@ -91,7 +93,7 @@ if(p.startsWith('/api/')){
   if(p==='/api/account/security'&&req.method==='GET')return send(res,200,{role:u.role,sessions:db.prepare('SELECT token,expires FROM sessions WHERE user_id=? AND expires>?').all(u.id,Date.now()).map(s=>({current:s.token===token,expires:s.expires})),recoveryCodesRemaining:u.role==='admin'?accountSecurity.remaining(u.id):null,mfaRotation:u.role==='admin'?mfaRotation.status(u.id):null,emailRecovery:accountRecovery.status(u.id)});
   if(req.method!=='POST')return send(res,404,{error:'not-found'});
   const b=JSON.parse((await raw(req)).toString()),stored=db.prepare('SELECT password FROM users WHERE id=?').get(u.id).password;
-  const limitKey='security:'+u.id,limit=limits.get(limitKey)||{n:0,until:Date.now()+300000};if(limit.until<Date.now()){limit.n=0;limit.until=Date.now()+300000;}limits.set(limitKey,limit);if(++limit.n>5)return send(res,429,{error:'try-later'});
+  if(!authThrottle.take('security',u.id,5,300000))return send(res,429,{error:'try-later'});
   if(typeof b.password!=='string'||b.password.length>256||!verify(b.password,stored))return send(res,403,{error:'password-invalid'});
   if(p==='/api/account/email-verification'){try{const result=accountRecovery.requestVerification(u.id);event(u.id,'email-verification-requested');return send(res,202,result);}catch(e){return send(res,e.message==='recovery-not-configured'?503:e.message==='try-later'?429:400,{error:e.message});}}
   if(['/api/account/mfa-begin','/api/account/mfa-confirm','/api/account/mfa-cancel'].includes(p)){
@@ -108,7 +110,7 @@ if(p.startsWith('/api/')){
  }
  if(p==='/api/mfa/verify'&&req.method==='POST'){
   if(u.role!=='admin')return send(res,403,{error:'admin-required'});let activeSecret;try{activeSecret=mfaRotation.active(u.id);}catch{return send(res,503,{error:'mfa-seed-unavailable'});}if(!activeSecret)return send(res,503,{error:'mfa-not-configured'});
-  const key='mfa:'+u.id,entry=limits.get(key)||{n:0,until:Date.now()+300000};if(entry.until<Date.now()){entry.n=0;entry.until=Date.now()+300000;}limits.set(key,entry);if(++entry.n>5)return send(res,429,{error:'try-later'});
+  if(!authThrottle.take('mfa',u.id,5,300000))return send(res,429,{error:'try-later'});
   const body=JSON.parse((await raw(req)).toString()),counter=verifyTotp(activeSecret,body.code);if(counter===null)return send(res,403,{error:'mfa-invalid'});
   const saved=db.prepare('INSERT OR IGNORE INTO mfa_replays VALUES(?,?)').run(u.id,counter);if(saved.changes!==1)return send(res,403,{error:'mfa-replayed'});db.prepare('INSERT OR REPLACE INTO mfa_grants VALUES(?,?)').run(sessionHash(req),Date.now()+600000);event(u.id,'mfa-verified');return send(res,200,{verified:true,expiresInSeconds:600});
  }

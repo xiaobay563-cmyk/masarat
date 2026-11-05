@@ -1,7 +1,7 @@
 name: Server deployment checks
 on:
   push:
-    paths: ['server/**', 'deploy/**', 'dist/server-*', 'tests/deployment.test.mjs', 'tests/business*', 'tests/capacity-regression.test.mjs', 'tests/performance-isolation.test.mjs', 'tests/mfa-*', 'tests/account-recovery*', 'tests/payment-*', 'tests/vault-key-rotation.test.mjs', 'tests/fixtures/payment-worker.mjs', 'tests/smtp.test.mjs', 'tests/fixtures/smtp/**', 'dist/core/**', 'benchmarks/**', '.dockerignore', '.github/workflows/server-deployment.yml']
+    paths: ['server/**', 'deploy/**', 'dist/server-*', 'tests/deployment.test.mjs', 'tests/business*', 'tests/capacity-regression.test.mjs', 'tests/performance-isolation.test.mjs', 'tests/mfa-*', 'tests/account-recovery*', 'tests/payment-*', 'tests/vault-key-rotation.test.mjs', 'tests/auth-*', 'tests/fixtures/payment-worker.mjs', 'tests/smtp.test.mjs', 'tests/fixtures/smtp/**', 'dist/core/**', 'benchmarks/**', '.dockerignore', '.github/workflows/server-deployment.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
       - name: Build runtime image
         run: docker build -f deploy/Dockerfile -t masarat-server:test .
       - name: Verify account security and communications in runtime image
-        run: docker run --rm --read-only --tmpfs /tmp -v "$PWD/tests:/app/tests:ro" -v "$PWD/qa/server-fixture24.mjs:/app/qa/server-fixture24.mjs:ro" masarat-server:test node --test --test-concurrency=1 tests/account-security.test.mjs tests/account-security-http.test.mjs tests/communications-http.test.mjs tests/performance-isolation.test.mjs tests/capacity-regression.test.mjs tests/mfa-rotation.test.mjs tests/mfa-rotation-http.test.mjs tests/account-recovery.test.mjs tests/account-recovery-http.test.mjs tests/smtp.test.mjs tests/payment-service.test.mjs tests/payment-inbox.test.mjs tests/vault-key-rotation.test.mjs
+        run: docker run --rm --read-only --tmpfs /tmp -v "$PWD/tests:/app/tests:ro" -v "$PWD/qa/server-fixture24.mjs:/app/qa/server-fixture24.mjs:ro" masarat-server:test node --test --test-concurrency=1 tests/account-security.test.mjs tests/account-security-http.test.mjs tests/communications-http.test.mjs tests/performance-isolation.test.mjs tests/capacity-regression.test.mjs tests/mfa-rotation.test.mjs tests/mfa-rotation-http.test.mjs tests/account-recovery.test.mjs tests/account-recovery-http.test.mjs tests/smtp.test.mjs tests/payment-service.test.mjs tests/payment-inbox.test.mjs tests/vault-key-rotation.test.mjs tests/auth-throttle.test.mjs tests/auth-lifecycle-http.test.mjs
       - name: Verify 5000 sessions and 500 trip updates
         run: |
           mkdir -p capacity-evidence
