@@ -1,0 +1,93 @@
+{
+  "commit": "0d8240b2ed3178d6028069fecb5a615b90ffaf19",
+  "run": 41989292609,
+  "jobs": [
+    {
+      "id": 127117413890,
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build runtime image",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify account security and communications in runtime image",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify 5000 sessions and 500 trip updates",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Retain capacity measurements",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Validate Caddy configuration",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Start private antivirus service",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Start with persistent data and read-only filesystem",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify antivirus with benign bytes and EICAR test",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check packaged browser assets",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Restart and check persistent admin",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify full offline backup and restore in runtime container",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Cleanup",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ]
+}

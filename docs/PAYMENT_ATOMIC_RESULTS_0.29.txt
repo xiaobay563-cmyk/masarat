@@ -1,0 +1,17 @@
+✔ server-priced intent requires owner and consent, rejects client money, and deduplicates after restart (39.658668ms)
+✔ capture, notification, ledger and receipt apply once under ten retries and duplicate provider events (9.065241ms)
+✔ forged or mismatched events cannot update the order or persist a receipt (6.547414ms)
+✔ fault after writing business state rolls back inbox, outcome, state, ledger and audit together (8.005113ms)
+✔ failed final result creates no cash entry; retry needs a new intent and conflicts cannot reverse outcome (7.232117ms)
+✔ provider-adapter mode uses clearing instead of demo cash and cannot be enabled without verifier (4.603392ms)
+✔ intent write failure leaves neither a pending payment nor an intent and can be retried (4.577944ms)
+✔ checkout consent is mandatory and an old receipt is only marked applied after business application succeeds (9.484753ms)
+✔ independent workers racing the same intent and callback commit exactly one payment and journal (169.559903ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 383.501498

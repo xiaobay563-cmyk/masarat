@@ -1,15 +1,25 @@
-# Prepared payment inbox contract — 0.17
+# Payment boundary and atomic application — 0.29
 
-This module is unbound: no HTTP route, gateway credentials, checkout session, trusted identity linkage, or ledger settlement is enabled. It does not prove real collection. PAY02 remains partial.
+`PaymentService` is server-only, with no public HTTP route or live gateway binding. It does not prove real collection. PAY02 remains partial until the selected provider, checkout session, signature adapter and production callback acceptance are connected.
 
-`server/payment-inbox.mjs` accepts a version-1 normalized contract for future server adapters. It uses the existing HMAC-SHA256 contract over `timestamp + '.' + rawBody` (timestamp in milliseconds, ±5 minutes). A selected payment provider must have its authentic signing scheme verified by a server adapter before using its normalized events; do not assume a provider implements this contract. Never put the signing secret in the web/mobile bundle.
+## Intent creation
 
-Trusted checkout must register the immutable reference, order ID, amount in integer baisa and OMR currency from authoritative server data before submitting payment. Browser-return parameters are not proof of payment and must not create intents or receipts.
+Instantiate with the authoritative DomainStore and call createIntent with an authenticated server actor ID and exactly orderId, key, expectedRevision. Never take actorId from a browser payload. No browser amount/currency is accepted. The service obtains integer baisa and OMR from the stored accepted order, validates ownership, current revision, checkout consent, provider eligibility, order period, guardian consent and content restrictions using the shared domain rules. The immutable reference, pending payment, idempotency mapping and audit entry commit together. Repeating a request key returns its prior reference; another key cannot create a second pending charge.
 
-Accepted fields: version=1, configured provider and merchant, eventId, reference, orderId, transactionId, amountBaisa, currency=OMR, status=captured|failed. Identifiers use ASCII letters, numbers, underscore, dot, colon or hyphen, maximum 100 characters. Final failure requires a fresh checkout reference to retry. Pending events, refunds and reversals require separate adapters; this inbox rejects them.
+The generic BusinessAPI and ApplicationService reject payment.prepare. A future HTTP checkout endpoint must authenticate and throttle before calling this service. Keep testMode true for contract tests; false requires an explicitly supplied synchronous verifyEvent adapter. A selected provider must have its real signing scheme verified before normalization. No provider is assumed to support the synthetic HMAC contract.
 
-Receipt insertion and outcome validation share a SQLite transaction. Identical event replay succeeds without a new receipt. Event ID collision, altered amount/order/reference/merchant, reused transaction across orders, and conflicting terminal outcomes are rejected. Equivalent outcomes with different event IDs are recorded as duplicate outcomes; downstream settlement must deduplicate by provider and transaction, never by event alone. Only normalized allowlisted fields are persisted; unknown raw fields are excluded.
+## Verified final events
 
-Every receive result explicitly returns `settled:false`. Future integration must atomically apply a verified outcome to the authoritative order/payment/ledger, validate current order eligibility, and acknowledge processing durably. Simply iterating receipts is not a safe settlement worker. Restrict module access to trusted server code, rate-limit any eventual endpoint, rotate secrets, and use the provider's actual verification contract before enabling collection.
+Normalized fields: version=1, provider, merchant, eventId, reference, orderId, transactionId, positive integer amountBaisa, currency=OMR, status=captured|failed. Identifiers are ASCII letters/numbers/underscore/dot/colon/hyphen, at most 100 characters. The default synthetic HMAC contract signs timestamp + '.' + rawBody (timestamp milliseconds, ±5 minutes); it is for contract tests, not a live provider specification. verifyEvent receives the raw body and verification parameters and must reject unauthenticated data before returning a normalized final event.
 
-Evidence: six focused tests in `tests/payment-inbox.test.mjs`, results `docs/PAYMENT_INBOX_RESULTS_0.17.txt`. Test signatures and generated synthetic events do not represent a live provider.
+PaymentInbox shares the SAME SQLite connection with PaymentService. Receipt, immutable outcome, application marker, payment result, notification, balanced journal, revision and hash-chain audit are one transaction. Identical events and equivalent outcomes under different event IDs apply once. Colliding event IDs, reused transactions, changed amounts, merchants or references, and contradictory final outcomes fail without a partial write. Old receipts without an application marker are not falsely reported as applied; their first successful business application sets the marker atomically.
+
+receive returns appliedToBusiness for durable application; settled is true only for an applied captured outcome. Neither field means bank payout or tax invoicing. A final failure permits a NEW intent/reference; unresolved pending results continue to block cancellation, repricing and another charge. Provider timeouts must be resolved by authenticated inquiry/reconciliation, never by an invented local failure.
+
+## Ledger and limits
+
+Test payments retain cash_demo and test=true. Adapter-mode captures use payment_clearing:<provider> against customer_liability, with test=false. Earning entries inherit the payment flag. This is an internal record of the provider result, not confirmation that money reached a bank account. Refunds, reversals, payout, subscriptions and split payments need their own verified adapters; this final-result inbox does not implement them.
+
+Do not use asynchronous hooks inside the SQLite transaction, iterate receipts as an unguarded settlement worker, accept browser return parameters as proof of payment, or put signing secrets in web/mobile bundles. Test providers and synthetic events in the tests are never real financial transactions.
+
+Evidence: payment-inbox.test.mjs plus payment-service.test.mjs. Fault injection verifies full rollback. Two independent workers race the same intent and callback, producing one payment and one journal. No live provider was contacted.
