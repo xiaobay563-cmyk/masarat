@@ -5,6 +5,7 @@ import {mkdirSync,mkdtempSync,rmSync,readFileSync,writeFileSync,readdirSync,lsta
 import {resolve,dirname,join} from 'node:path';
 import {pipeline} from 'node:stream/promises';
 import {Transform} from 'node:stream';
+import {inspectSealed} from '../server/sealed-records.mjs';
 import {inspectBackup} from '../server/recovery.mjs';
 const validPath=p=>p==='masarat.sqlite'||p==='documents/metadata.sqlite'||/^documents\/[0-9a-f-]{36}\.bin$/.test(p);
 function keyOf(s){const b=Buffer.from(s||'','base64');if(b.length!==32||b.toString('base64')!==s)throw Error('canonical-32-byte-key-required');return b;}
@@ -12,7 +13,7 @@ function regular(p){if(!lstatSync(p).isFile()||lstatSync(p).isSymbolicLink())thr
 function snapshot(source,target){regular(source);const db=new DatabaseSync(source,{readOnly:true});try{db.exec("VACUUM INTO '"+target.replaceAll("'","''")+"'");}finally{db.close();}}
 function database(p){regular(p);const db=new DatabaseSync(p,{readOnly:true});try{if(Object.values(db.prepare('PRAGMA integrity_check').get())[0]!=='ok')throw Error('database-integrity');return db;}catch(e){db.close();throw e;}}
 export function inspectFull(root,vaultKey){
- const key=keyOf(vaultKey),db=database(join(root,'masarat.sqlite'));let state;try{for(const t of ['users','sessions','activity','consents','ads','webhook_events'])db.prepare('SELECT count(*) FROM '+t).get();state=JSON.parse(db.prepare('SELECT body FROM domain_state WHERE id=1').get().body);}finally{db.close();}
+ const key=keyOf(vaultKey),db=database(join(root,'masarat.sqlite'));let state;try{inspectSealed(db,key);for(const t of ['users','sessions','activity','consents','ads','webhook_events'])db.prepare('SELECT count(*) FROM '+t).get();state=JSON.parse(db.prepare('SELECT body FROM domain_state WHERE id=1').get().body);}finally{db.close();}
  const audit=inspectBackup(join(root,'masarat.sqlite')),dir=join(root,'documents'),active=(state.documents||[]).filter(d=>d.status!=='deleted');
  if(!existsSync(dir)){if(active.length)throw Error('missing-document-vault');return {...audit,files:0};}
  if(!lstatSync(dir).isDirectory()||lstatSync(dir).isSymbolicLink())throw Error('invalid-vault-directory');

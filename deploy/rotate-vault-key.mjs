@@ -1,0 +1,24 @@
+// Offline migration to a NEW directory. Source data and configuration are never changed.
+import {DatabaseSync} from 'node:sqlite';
+import {createCipheriv,createDecipheriv,randomBytes,randomUUID} from 'node:crypto';
+import {mkdirSync,mkdtempSync,rmSync,rmdirSync,renameSync,readFileSync,writeFileSync,lstatSync,existsSync,realpathSync,chmodSync} from 'node:fs';
+import {resolve,dirname,join,basename} from 'node:path';
+import {inspectFull} from './full-backup.mjs';
+import {vaultKey,openSealed,sealBytes,sealedRecords,inspectSealed} from '../server/sealed-records.mjs';
+function directory(p){if(!lstatSync(p).isDirectory()||lstatSync(p).isSymbolicLink())throw Error('real-directory-required');}
+function snapshot(source,target){if(!lstatSync(source).isFile()||lstatSync(source).isSymbolicLink())throw Error('regular-file-required');const db=new DatabaseSync(source,{readOnly:true});try{db.exec("VACUUM INTO '"+target.replaceAll("'","''")+"'");}finally{db.close();}chmodSync(target,0o600);}
+export function rotateVaultKey(source,destination,{oldKey,newKey,offline=false}={}){
+ if(!offline)throw Error('stop-writers-before-key-rotation');const previous=vaultKey(oldKey),next=vaultKey(newKey);if(previous.equals(next))throw Error('different-key-required');source=resolve(source);destination=resolve(destination);directory(source);directory(dirname(destination));source=realpathSync(source);destination=join(realpathSync(dirname(destination)),basename(destination));if(destination===source||destination.startsWith(source+'/')||source.startsWith(destination+'/'))throw Error('separate-destination-required');if(existsSync(destination))throw Error('destination-exists');
+ const before=inspectFull(source,oldKey);directory(dirname(destination));let stage=mkdtempSync(join(dirname(destination),'.key-rotation-')),reserved=false;
+ try{
+  snapshot(join(source,'masarat.sqlite'),join(stage,'masarat.sqlite'));
+  const db=new DatabaseSync(join(stage,'masarat.sqlite'));let counts;try{counts=inspectSealed(db,previous);db.exec('BEGIN IMMEDIATE');try{for(const row of sealedRecords(db)){const sealed=sealBytes(openSealed(row.sealed,previous,row.aad),next,row.aad);db.prepare('UPDATE '+row.table+' SET sealed=? WHERE '+row.column+'=?').run(sealed,row.id);}db.exec('COMMIT');inspectSealed(db,next);}catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}}finally{db.close();}
+  if(existsSync(join(source,'documents'))){directory(join(source,'documents'));mkdirSync(join(stage,'documents'),{mode:0o700});snapshot(join(source,'documents/metadata.sqlite'),join(stage,'documents/metadata.sqlite'));const meta=new DatabaseSync(join(stage,'documents/metadata.sqlite'),{readOnly:true});let rows;try{rows=meta.prepare("SELECT * FROM documents WHERE status!='deleted'").all();}finally{meta.close();}
+   for(const row of rows){if(!/^[0-9a-f-]{36}$/.test(row.id))throw Error('invalid-blob-id');const path=join(source,'documents',row.id+'.bin');if(!lstatSync(path).isFile()||lstatSync(path).isSymbolicLink())throw Error('regular-file-required');const b=readFileSync(path),dec=createDecipheriv('aes-256-gcm',previous,b.subarray(0,12)),aad=Buffer.from(row.id+':'+row.owner);dec.setAAD(aad);dec.setAuthTag(b.subarray(-16));const plain=Buffer.concat([dec.update(b.subarray(12,-16)),dec.final()]),iv=randomBytes(12),enc=createCipheriv('aes-256-gcm',next,iv);enc.setAAD(aad);const encrypted=Buffer.concat([iv,enc.update(plain),enc.final(),enc.getAuthTag()]);writeFileSync(join(stage,'documents',row.id+'.bin'),encrypted,{flag:'wx',mode:0o600});plain.fill(0);}
+  }
+  const after=inspectFull(stage,newKey);if(JSON.stringify(before)!==JSON.stringify(after))throw Error('rotation-integrity-mismatch');const report={format:1,rotationId:randomUUID(),completedAt:new Date().toISOString(),documents:after.files,...counts,sourceUnchanged:true};writeFileSync(join(stage,'key-rotation.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});
+  // Reserve a new empty destination exclusively before the atomic directory rename.
+  mkdirSync(destination,{mode:0o700});reserved=true;renameSync(stage,destination);stage=null;reserved=false;return report;
+ }finally{if(stage)rmSync(stage,{recursive:true,force:true});if(reserved)try{rmdirSync(destination);}catch{}previous.fill(0);next.fill(0);}
+}
+if(process.argv[1]?.endsWith('/rotate-vault-key.mjs')){const [source,destination,flag]=process.argv.slice(2);try{if(!source||!destination)throw Error('Usage: rotate-vault-key.mjs SOURCE NEW_DIRECTORY --offline');console.log(JSON.stringify(rotateVaultKey(source,destination,{oldKey:process.env.VAULT_KEY,newKey:process.env.NEXT_VAULT_KEY,offline:flag==='--offline'})));}catch{console.error('Key rotation failed; source and deployment configuration were not changed. Check keys, offline state, integrity and destination.');process.exitCode=1;}}
