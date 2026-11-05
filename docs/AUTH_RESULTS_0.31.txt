@@ -1,0 +1,13 @@
+✔ MFA and password-attempt limits survive a real server restart (1862.097514ms)
+✔ disabled business account cannot reuse sessions, export, recover MFA or log in after restart (662.756854ms)
+✔ sensitive-account password throttle remains enforced after server restart (779.988841ms)
+✔ authentication limits persist across connections, isolate scope and expire at the exact boundary (44.261422ms)
+✔ limits cap counters and clean expired records without mixing compound identifiers (9.620282ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3497.455269
